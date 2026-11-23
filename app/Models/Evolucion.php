@@ -9,7 +9,7 @@ class Evolucion extends Model
 {
     protected $table = 'evoluciones';
 
-    protected $fillable = ['ficha_id', 'doctor_id', 'detalle_presupuesto_id', 'fecha', 'diagnostico', 'tratamiento_realizado'];
+    protected $fillable = ['ficha_id', 'doctor_id', 'detalle_presupuesto_id', 'cita_id', 'fecha', 'diagnostico', 'tratamiento_realizado'];
 
     protected function casts(): array
     {
@@ -19,6 +19,11 @@ class Evolucion extends Model
     public function ficha(): BelongsTo
     {
         return $this->belongsTo(FichaClinica::class, 'ficha_id');
+    }
+
+    public function cita(): BelongsTo
+    {
+        return $this->belongsTo(Cita::class);
     }
 
     public function doctor(): BelongsTo

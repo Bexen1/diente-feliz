@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Paciente;
 use App\Rules\Rut;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class PacienteRequest extends FormRequest
@@ -28,9 +29,10 @@ class PacienteRequest extends FormRequest
             'contacto_emergencia_nombre' => ['nullable', 'string', 'max:150'],
             'contacto_emergencia_telefono' => ['nullable', 'string', 'max:20'],
             'convenio_id' => ['nullable', 'integer', 'exists:convenios,id'],
+            'canal_recordatorios' => ['nullable', Rule::in(['correo', 'whatsapp'])],
         ];
 
-        if ($this->user()->puede('pacientes.salud')) {
+        if (Gate::allows('antecedentes', $paciente ?? new Paciente)) {
             foreach (Paciente::CAMPOS_SALUD as $campo) {
                 $reglas[$campo] = ['nullable', 'string', 'max:2000'];
             }
@@ -41,6 +43,19 @@ class PacienteRequest extends FormRequest
         }
 
         return $reglas;
+    }
+
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($this->input('canal_recordatorios') === 'correo' && ! $this->filled('email')) {
+                $validator->errors()->add('canal_recordatorios', 'Indique un correo para recibir recordatorios.');
+            }
+            if ($this->input('canal_recordatorios') === 'whatsapp'
+                && ! preg_match('/^\+[1-9]\d{7,14}$/', preg_replace('/[ ()-]/', '', (string) $this->input('telefono')))) {
+                $validator->errors()->add('canal_recordatorios', 'Indique un teléfono internacional, por ejemplo +56912345678.');
+            }
+        });
     }
 
     protected function prepareForValidation(): void

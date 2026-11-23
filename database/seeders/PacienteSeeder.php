@@ -16,15 +16,17 @@ use Illuminate\Database\Seeder;
 
 class PacienteSeeder extends Seeder
 {
+    public const RUT_DEMO = ['12345678-5', '11222333-9', '15666777-3', '17888999-0'];
+
     public function run(): void
     {
         $convenio = Convenio::first();
 
         $pacientes = [
-            ['12345678-5', 'María Contreras', '+56911111111', $convenio->id, 'Alergia a la penicilina'],
-            ['11222333-9', 'Jorge Pino', '+56922222222', null, null],
-            ['15666777-3', 'Ana Paredes', '+56933333333', null, null],
-            ['17888999-0', 'Luis Vera', '+56944444444', $convenio->id, null],
+            [self::RUT_DEMO[0], 'María Contreras', '+56911111111', $convenio->id, 'Alergia a la penicilina'],
+            [self::RUT_DEMO[1], 'Jorge Pino', '+56922222222', null, null],
+            [self::RUT_DEMO[2], 'Ana Paredes', '+56933333333', null, null],
+            [self::RUT_DEMO[3], 'Luis Vera', '+56944444444', $convenio->id, null],
         ];
 
         foreach ($pacientes as [$rut, $nombre, $telefono, $convenioId, $alergias]) {
@@ -46,7 +48,7 @@ class PacienteSeeder extends Seeder
         ])]);
 
         $dia = Carbon::tomorrow();
-        while ($dia->isWeekend()) {
+        while ($dia->isWeekend() || isset(AgendaFinDeAnoSeeder::FERIADOS[$dia->toDateString()])) {
             $dia->addDay();
         }
 

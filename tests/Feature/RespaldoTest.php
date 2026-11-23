@@ -49,6 +49,9 @@ class RespaldoTest extends TestCase
     public function test_respaldo_cifrado_se_restaura_completo_en_otra_base(): void
     {
         Storage::disk('local')->put('radiografias/1/panoramica.png', 'imagen de prueba');
+        $externo = $this->carpeta.'/externo';
+        File::ensureDirectoryExists($externo);
+        config(['respaldos.destino_externo' => $externo]);
 
         $resultado = app(RespaldoService::class)->crear();
 
@@ -58,12 +61,16 @@ class RespaldoTest extends TestCase
         $this->assertStringNotContainsString('PGDMP', $contenido);
         $this->assertSame(4, $resultado['manifiesto']['conteos']['pacientes']);
         $this->assertSame(1, $resultado['manifiesto']['radiografias']);
+        $this->assertSame(hash_file('sha256', $resultado['archivo']), hash_file('sha256', $resultado['externo']));
 
-        $restauracion = app(RespaldoService::class)->restaurar($resultado['archivo'], self::BASE_PRUEBA);
+        $imagenes = $this->carpeta.'/recuperadas';
+        $restauracion = app(RespaldoService::class)->restaurar($resultado['externo'], self::BASE_PRUEBA, $imagenes);
 
         $this->assertTrue($restauracion['correcta']);
         $this->assertSame(4, $restauracion['comparacion']['pacientes']['restaurado']);
         $this->assertSame(1, $restauracion['comparacion']['radiografias (archivos)']['restaurado']);
+        $this->assertSame(1, $restauracion['comparacion']['radiografias (SHA-256)']['restaurado']);
+        $this->assertSame('imagen de prueba', File::get($imagenes.'/1/panoramica.png'));
     }
 
     public function test_no_restaura_sobre_la_base_en_uso(): void

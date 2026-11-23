@@ -26,7 +26,11 @@
                     <td class="mono">{{ $paciente->telefono }}</td>
                     <td>{{ $paciente->convenio?->institucion ?? 'Particular' }}</td>
                     <td>@include('partials.estado-activo', ['activo' => $paciente->activo])</td>
-                    <td class="text-end"><a href="{{ route('pacientes.show', $paciente) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i> Ver</a></td>
+                    <td class="text-end"><a href="{{ route('pacientes.show', $paciente) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i> Ver</a>
+                    @can('verFicha', $paciente)
+                        <a href="{{ route('fichas.show', $paciente) }}#historial-ficha" class="btn btn-sm btn-outline-primary"><i class="bi bi-clock-history"></i> Historial de ficha</a>
+                    @endcan
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="6" class="text-body-secondary">No se encontraron pacientes.</td></tr>

@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('respaldo:crear')->dailyAt('02:00');
+Schedule::command('citas:recordatorios')->everyFifteenMinutes()->withoutOverlapping();

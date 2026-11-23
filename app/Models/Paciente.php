@@ -13,7 +13,7 @@ class Paciente extends Model
 
     protected $fillable = [
         'rut', 'nombre', 'fecha_nacimiento', 'telefono', 'email', 'direccion',
-        'contacto_emergencia_nombre', 'contacto_emergencia_telefono', 'convenio_id',
+        'contacto_emergencia_nombre', 'contacto_emergencia_telefono', 'convenio_id', 'canal_recordatorios',
         'alergias', 'patologias', 'medicamentos', 'activo',
     ];
 

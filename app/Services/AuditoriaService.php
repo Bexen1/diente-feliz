@@ -28,7 +28,7 @@ class AuditoriaService
             'accion' => $accion,
             'tabla_afectada' => $tabla,
             'registro_id' => $registroId,
-            'payload_cambios_json' => $payload,
+            'payload_cambios_json' => AuditoriaLog::ocultarTextoClinico($tabla, $payload),
             'ip' => request()->ip(),
         ]);
     }

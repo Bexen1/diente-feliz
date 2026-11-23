@@ -3,9 +3,76 @@
 namespace App\Services;
 
 use App\Models\Paciente;
+use Illuminate\Support\Collection;
 
 class ExportacionFichaService
 {
+    public const SECCIONES = [
+        'antecedentes' => 'Antecedentes de salud',
+        'odontograma' => 'Odontograma',
+        'plan-tratamiento' => 'Plan de tratamiento',
+        'historial-odontograma' => 'Historial del odontograma',
+        'atenciones' => 'Historial de atenciones',
+        'radiografias' => 'Radiografías',
+        'observaciones' => 'Observaciones generales',
+    ];
+
+    public function seccion(Paciente $paciente, string $seccion, ?int $pieza): array
+    {
+        $ficha = $paciente->ficha()->firstOrFail();
+        $odontograma = $ficha->estado_odontograma_json ?? [];
+
+        [$columnas, $filas] = match ($seccion) {
+            'antecedentes' => [[], [
+                ['Alergias', $paciente->alergias ?: 'Sin registro'],
+                ['Patologías base', $paciente->patologias ?: 'Sin registro'],
+                ['Medicamentos', $paciente->medicamentos ?: 'Sin registro'],
+            ]],
+            'odontograma' => [['Pieza', 'Estado', 'Caras', 'Fecha'], collect($odontograma)->sortKeys()
+                ->map(fn ($hallazgo, $numero) => [
+                    $numero, OdontogramaService::ESTADOS[$hallazgo['estado']][1] ?? $hallazgo['estado'],
+                    implode(', ', $hallazgo['caras'] ?? []) ?: '—', $hallazgo['fecha'] ?? '—',
+                ])],
+            'plan-tratamiento' => [['Presupuesto', 'Tratamiento', 'Realizados', 'Pendientes'], $this->filasDelPlan($paciente)],
+            'historial-odontograma' => [['Fecha', 'Pieza', 'Antes', 'Después', 'Caras', 'Registrado por'],
+                app(OdontogramaService::class)->historial($ficha, $pieza)->map(fn ($cambio) => [
+                    $cambio['fecha']->format('d/m/Y H:i'), $cambio['pieza'], $cambio['antes'],
+                    $cambio['despues'], implode(', ', $cambio['caras']) ?: '—', $cambio['usuario'],
+                ])],
+            'atenciones' => [['Fecha', 'Doctor', 'Diagnóstico', 'Tratamiento'],
+                $ficha->evoluciones()->with('doctor.usuario')->orderByDesc('fecha')->orderByDesc('id')->get()
+                    ->map(fn ($evolucion) => [
+                        $evolucion->fecha->format('d/m/Y'), $evolucion->doctor->nombre,
+                        $evolucion->diagnostico, $evolucion->tratamiento_realizado ?: 'Sin registro',
+                    ])],
+            'observaciones' => [[], []],
+            'radiografias' => [[], []],
+        };
+
+        return [
+            'paciente' => $paciente,
+            'seccion' => $seccion,
+            'titulo' => self::SECCIONES[$seccion],
+            'columnas' => $columnas,
+            'filas' => $filas,
+            'odontograma' => $seccion === 'odontograma' ? $odontograma : [],
+            'pieza' => $seccion === 'historial-odontograma' ? $pieza : null,
+            'observaciones' => $seccion === 'observaciones' ? $ficha->evolucion_general : null,
+            'radiografias' => $seccion === 'radiografias' ? $ficha->radiografias()->orderByDesc('fecha')->get() : [],
+        ];
+    }
+
+    private function filasDelPlan(Paciente $paciente): Collection
+    {
+        return app(PlanTratamientoService::class)->planDelPaciente($paciente)
+            ->flatMap(fn ($item) => $item['presupuesto']->detalles->map(fn ($detalle) => [
+                'N.° '.$item['presupuesto']->id,
+                $detalle->tratamiento->nombre,
+                $detalle->cantidad_realizada.' / '.$detalle->cantidad,
+                $detalle->pendientes(),
+            ]));
+    }
+
     public function datos(Paciente $paciente): array
     {
         $paciente->load([

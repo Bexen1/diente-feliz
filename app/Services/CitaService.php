@@ -44,16 +44,34 @@ class CitaService
 
     public function reagendar(Cita $cita, array $datos): Cita
     {
-        if (! in_array($cita->estado, ['agendada', 'reagendada', 'confirmada'], true)) {
-            throw ValidationException::withMessages(['hora' => 'Solo se pueden reagendar citas vigentes.']);
-        }
+        return DB::transaction(function () use ($cita, $datos) {
+            $cita = Cita::lockForUpdate()->findOrFail($cita->id);
+            if (! in_array($cita->estado, Cita::ESTADOS_VIGENTES, true)) {
+                throw ValidationException::withMessages(['hora' => 'Solo se pueden reagendar citas vigentes.']);
+            }
 
-        $cita->estado = 'reagendada';
+            $cita->estado = 'reagendada';
+            if ($cita->hora_inicio->format('Y-m-d H:i') !== $datos['fecha'].' '.$datos['hora']
+                || $cita->duracion !== (int) $datos['duracion']
+                || $cita->doctor_id !== (int) $datos['doctor_id']
+                || $cita->box_id !== (int) $datos['box_id']) {
+                $cita->version_recordatorio++;
+            }
 
-        return $this->guardar($cita, $datos, 'reagendar');
+            return $this->guardar($cita, $datos, 'reagendar');
+        });
     }
 
     public function cambiarEstado(Cita $cita, string $estado, ?string $motivo = null): void
+    {
+        DB::transaction(function () use ($cita, $estado, $motivo) {
+            $actual = Cita::lockForUpdate()->findOrFail($cita->id);
+            $this->aplicarEstado($actual, $estado, $motivo);
+            $cita->setRawAttributes($actual->getAttributes(), true);
+        });
+    }
+
+    private function aplicarEstado(Cita $cita, string $estado, ?string $motivo): void
     {
         if (! in_array($estado, self::TRANSICIONES[$cita->estado], true)) {
             throw ValidationException::withMessages([

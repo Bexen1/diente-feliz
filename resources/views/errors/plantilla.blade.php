@@ -11,7 +11,11 @@
         <div class="display-6 fw-bold" style="color: var(--acento);">@yield('codigo')</div>
         <h1 class="h4 mt-2">@yield('titulo')</h1>
         <p class="text-body-secondary">@yield('mensaje')</p>
-        <a href="{{ url('/') }}" class="btn btn-primary"><i class="bi bi-house-door"></i> Volver al inicio</a>
+        @hasSection('accion')
+            @yield('accion')
+        @else
+            <a href="{{ url('/') }}" class="btn btn-primary"><i class="bi bi-house-door"></i> Volver al inicio</a>
+        @endif
     </div>
 </main>
 </body>

@@ -30,4 +30,13 @@ class PdfService
             'Content-Disposition' => 'attachment; filename="'.$archivo.'"',
         ]);
     }
+
+    public function vistaImprimible(string $vista, array $datos, string $archivo, string $orientacion = 'portrait'): Response
+    {
+        return response($this->generar($vista, $datos, $orientacion), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$archivo.'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
 }

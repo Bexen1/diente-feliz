@@ -106,14 +106,13 @@ class DemoSeeder extends Seeder
     {
         $convenios = Convenio::orderBy('id')->pluck('id')->all();
 
-        for ($i = 1; $i <= 40; $i++) {
-            $numero = (string) (10000000 + $i * 271829);
-            $rut = $numero.'-'.Rut::digitoVerificador($numero);
+        foreach (self::rutsDemostracion() as $indice => $rut) {
 
             if (Paciente::where('rut', $rut)->exists()) {
                 continue;
             }
 
+            $i = $indice + 1;
             $sorteo = mt_rand(1, 100);
             $convenioId = $sorteo <= 55 ? null : ($sorteo <= 80 ? $convenios[0] : ($convenios[1] ?? $convenios[0]));
 
@@ -140,6 +139,15 @@ class DemoSeeder extends Seeder
             ->all();
     }
 
+    public static function rutsDemostracion(): array
+    {
+        return array_map(function (int $i) {
+            $numero = (string) (10000000 + $i * 271829);
+
+            return $numero.'-'.Rut::digitoVerificador($numero);
+        }, range(1, 40));
+    }
+
     private function crearCitas(Carbon $hoy, array $boxes, array $pacientes): void
     {
         [$box1, $box2, $box3] = $boxes;
@@ -148,8 +156,11 @@ class DemoSeeder extends Seeder
         $citas = [];
 
         $fin = $hoy->copy()->addDays(14);
+        $inicioFinDeAno = max($hoy->toDateString(), AgendaFinDeAnoSeeder::DESDE);
         for ($dia = $hoy->copy()->subMonths(6)->startOfMonth(); $dia->lte($fin); $dia->addDay()) {
-            if ($dia->isWeekend()) {
+            $fecha = $dia->toDateString();
+            if ($dia->isWeekend() || isset(AgendaFinDeAnoSeeder::FERIADOS[$fecha])
+                || ($fecha >= $inicioFinDeAno && $fecha <= AgendaFinDeAnoSeeder::HASTA)) {
                 continue;
             }
 

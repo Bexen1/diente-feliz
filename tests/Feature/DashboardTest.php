@@ -54,7 +54,9 @@ class DashboardTest extends TestCase
 
     public function test_mes_en_curso_se_compara_con_el_mismo_periodo_del_mes_anterior(): void
     {
-        $inicioAnterior = today()->subMonth()->startOfMonth();
+        $this->travelTo(Carbon::parse('2026-11-23 12:00:00'));
+        DB::table('pagos')->delete();
+        $inicioAnterior = today()->startOfMonth()->subMonth();
         DB::table('pagos')->insert([
             ['presupuesto_id' => 1, 'monto' => 10000, 'fecha' => today()->toDateString(), 'estado' => 'vigente'],
             ['presupuesto_id' => 1, 'monto' => 5000, 'fecha' => $inicioAnterior->toDateString(), 'estado' => 'vigente'],
@@ -64,8 +66,7 @@ class DashboardTest extends TestCase
         $tendencia = $this->indicadores(now())['ingresosMensuales'];
 
         $this->assertSame('mismo período del mes anterior', $tendencia['comparacion']);
-        $anterior = 5000 + (today()->day >= $inicioAnterior->copy()->endOfMonth()->day ? 7000 : 0);
-        $this->assertSame((int) round((10000 - $anterior) / $anterior * 100), $tendencia['variacion']);
+        $this->assertSame(100, $tendencia['variacion']);
     }
 
     public function test_pacientes_por_convenio_y_del_mes(): void

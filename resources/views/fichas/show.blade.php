@@ -14,16 +14,21 @@
                 · {{ $paciente->convenio?->institucion ?? 'Particular' }}</small>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            @if (auth()->user()->puede('fichas.exportar'))
-                <a href="{{ route('fichas.exportar.pdf', $paciente) }}" class="btn btn-primary"><i class="bi bi-file-earmark-pdf"></i> Descargar PDF</a>
-                <a href="{{ route('fichas.exportar', $paciente) }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Imprimir ficha</a>
+            <a href="#historial-ficha" class="btn btn-outline-primary"><i class="bi bi-clock-history"></i> Historial de ficha</a>
+            @can('exportarFicha', $paciente)
+                <a href="{{ route('fichas.exportar.pdf', $paciente) }}" class="btn btn-primary"><i class="bi bi-file-earmark-pdf"></i> Descargar ficha completa (PDF)</a>
+                <a href="{{ route('fichas.exportar', $paciente) }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Imprimir ficha completa</a>
                 <a href="{{ route('fichas.exportar.json', $paciente) }}" class="btn btn-outline-primary"><i class="bi bi-filetype-json"></i> Descargar JSON</a>
-            @endif
+            @endcan
             <a href="{{ route('pacientes.show', $paciente) }}" class="btn btn-outline-primary"><i class="bi bi-person-vcard"></i> Datos del paciente</a>
         </div>
     </div>
 
     <div class="panel mb-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <h2 class="mb-0">Antecedentes de salud</h2>
+            @include('fichas.exportar-seccion', ['seccion' => 'antecedentes', 'etiqueta' => 'antecedentes de salud'])
+        </div>
         <div class="row small">
             <div class="col-md-4"><strong>Alergias:</strong> {{ $paciente->alergias ?: 'Sin registro' }}</div>
             <div class="col-md-4"><strong>Patologías base:</strong> {{ $paciente->patologias ?: 'Sin registro' }}</div>
@@ -34,7 +39,10 @@
     <div class="row g-3 mb-3">
         <div class="col-xl-8">
             <div class="panel h-100">
-                <h2><i class="bi bi-grid-3x3-gap"></i> Odontograma</h2>
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <h2 class="mb-0"><i class="bi bi-grid-3x3-gap"></i> Odontograma</h2>
+                    @include('fichas.exportar-seccion', ['seccion' => 'odontograma', 'etiqueta' => 'odontograma'])
+                </div>
 
                 <div class="odontograma" id="odontograma">
                     @foreach (OdontogramaService::FILAS as $titulo => [$derecha, $izquierda])
@@ -113,7 +121,10 @@
     </div>
 
     <div class="panel mb-3 tabla-contenedor">
-        <h2><i class="bi bi-list-check"></i> Plan de tratamiento</h2>
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <h2 class="mb-0"><i class="bi bi-list-check"></i> Plan de tratamiento</h2>
+            @include('fichas.exportar-seccion', ['seccion' => 'plan-tratamiento', 'etiqueta' => 'plan de tratamiento'])
+        </div>
         @error('detalle') <div class="alert alert-danger"><i class="bi bi-x-octagon-fill"></i><span>{{ $message }}</span></div> @enderror
         @forelse ($plan as $item)
             @php($presupuesto = $item['presupuesto'])
@@ -167,6 +178,7 @@
                 </select>
                 <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel"></i> Filtrar</button>
             </form>
+            @include('fichas.exportar-seccion', ['seccion' => 'historial-odontograma', 'etiqueta' => 'historial del odontograma'])
         </div>
         @if ($historial->isEmpty())
             <p class="text-body-secondary mb-0">Sin cambios registrados{{ $piezaFiltro ? ' para la pieza '.$piezaFiltro : '' }}.</p>
@@ -186,6 +198,31 @@
                 </tbody>
             </table>
         @endif
+    </div>
+
+    <div class="historial-con-detalle mb-3" data-historial-detalle>
+        <div class="panel" id="historial-ficha" data-lista-detalle tabindex="-1">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                <h2 class="mb-0"><i class="bi bi-journal-medical"></i> Historial de atenciones</h2>
+                @include('fichas.exportar-seccion', ['seccion' => 'atenciones', 'etiqueta' => 'historial de atenciones'])
+            </div>
+            @forelse ($ficha->evoluciones as $evolucion)
+                <div class="border-bottom py-2">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span><strong class="mono">{{ $evolucion->fecha->format('d/m/Y') }}</strong>
+                            <small class="text-body-secondary">· {{ $evolucion->doctor->nombre }}</small></span>
+                        <a href="{{ route('atenciones.show', $evolucion) }}" class="btn btn-sm btn-outline-primary" data-abrir-detalle aria-controls="panel-atencion"><i class="bi bi-eye"></i> Mostrar detalles</a>
+                    </div>
+                    <div><span class="text-body-secondary">Diagnóstico:</span> {{ $evolucion->diagnostico }}</div>
+                    @if ($evolucion->tratamiento_realizado)
+                        <div><span class="text-body-secondary">Tratamiento:</span> {{ $evolucion->tratamiento_realizado }}</div>
+                    @endif
+                </div>
+            @empty
+                <p class="text-body-secondary mb-0">Aún no hay atenciones registradas.</p>
+            @endforelse
+        </div>
+        @include('partials.panel-detalle', ['panelId' => 'panel-atencion', 'panelTitulo' => 'Detalle de la atención'])
     </div>
 
     <div class="row g-3">
@@ -215,30 +252,14 @@
                     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar atención</button>
                 </form>
             </div>
-
-            <div class="panel">
-                <h2><i class="bi bi-journal-medical"></i> Historial de atenciones</h2>
-                @forelse ($ficha->evoluciones as $evolucion)
-                    <div class="border-bottom py-2">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <span><strong class="mono">{{ $evolucion->fecha->format('d/m/Y') }}</strong>
-                                <small class="text-body-secondary">· {{ $evolucion->doctor->nombre }}</small></span>
-                            <a href="{{ route('atenciones.show', $evolucion) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i> Ver detalle</a>
-                        </div>
-                        <div><span class="text-body-secondary">Diagnóstico:</span> {{ $evolucion->diagnostico }}</div>
-                        @if ($evolucion->tratamiento_realizado)
-                            <div><span class="text-body-secondary">Tratamiento:</span> {{ $evolucion->tratamiento_realizado }}</div>
-                        @endif
-                    </div>
-                @empty
-                    <p class="text-body-secondary mb-0">Aún no hay atenciones registradas.</p>
-                @endforelse
-            </div>
         </div>
 
         <div class="col-xl-5">
             <div class="panel mb-3">
-                <h2><i class="bi bi-image"></i> Radiografías</h2>
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <h2 class="mb-0"><i class="bi bi-image"></i> Radiografías</h2>
+                    @include('fichas.exportar-seccion', ['seccion' => 'radiografias', 'etiqueta' => 'radiografías'])
+                </div>
                 @forelse ($ficha->radiografias as $radiografia)
                     <div class="d-flex gap-3 border-bottom py-2">
                         <a href="{{ route('radiografias.archivo', $radiografia) }}" target="_blank" rel="noopener">
@@ -271,7 +292,10 @@
             <form method="POST" action="{{ route('fichas.update', $paciente) }}" class="panel">
                 @csrf
                 @method('PUT')
-                <h2><i class="bi bi-chat-left-text"></i> Observaciones generales</h2>
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <h2 class="mb-0"><i class="bi bi-chat-left-text"></i> Observaciones generales</h2>
+                    @include('fichas.exportar-seccion', ['seccion' => 'observaciones', 'etiqueta' => 'observaciones generales'])
+                </div>
                 <textarea name="evolucion_general" rows="4" class="form-control mb-2" aria-label="Observaciones generales">{{ old('evolucion_general', $ficha->evolucion_general) }}</textarea>
                 <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check-lg"></i> Guardar observaciones</button>
             </form>
@@ -281,4 +305,5 @@
 
 @push('scripts')
     <script src="{{ asset('js/odontograma.js') }}"></script>
+    <script src="{{ asset('js/panel-detalle.js') }}"></script>
 @endpush

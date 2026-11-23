@@ -16,7 +16,7 @@ class Usuario extends Authenticatable
         'claro' => ['Tema claro', 'bi-sun', 'auto'],
     ];
 
-    protected $fillable = ['nombre', 'email', 'password', 'rol_id', 'activo', 'debe_cambiar_password', 'tema'];
+    protected $fillable = ['nombre', 'email', 'password', 'rol_id', 'activo', 'debe_cambiar_password', 'tema', 'sucursal_clinica_id'];
 
     protected $hidden = ['password'];
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AtencionController;
+use App\Http\Controllers\AtencionCitaController;
 use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BloqueoController;
@@ -13,18 +14,29 @@ use App\Http\Controllers\ExportacionFichaController;
 use App\Http\Controllers\FichaController;
 use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\InicioController;
+use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PacienteController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PlanTratamientoController;
 use App\Http\Controllers\PresupuestoController;
 use App\Http\Controllers\RadiografiaController;
+use App\Http\Controllers\RecordatorioCitaController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\SucursalController;
 use App\Http\Controllers\TratamientoController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+
+Route::prefix('confirmar-cita')->middleware('throttle:20,1')->group(function () {
+    Route::get('/{token}', [RecordatorioCitaController::class, 'show'])->where('token', '[a-zA-Z0-9]{64}')->name('citas.publica.show');
+    Route::post('/{token}', [RecordatorioCitaController::class, 'confirmar'])->where('token', '[a-zA-Z0-9]{64}')->name('citas.publica.confirmar');
+});
+Route::get('/webhooks/whatsapp', [RecordatorioCitaController::class, 'verificarWhatsApp']);
+Route::post('/webhooks/whatsapp', [RecordatorioCitaController::class, 'recibirWhatsApp'])
+    ->withoutMiddleware(PreventRequestForgery::class);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'mostrarLogin'])->name('login');
@@ -34,6 +46,9 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'rol'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', InicioController::class)->name('inicio');
+    Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones.index');
+    Route::post('/notificaciones/{registro}/abrir', [NotificacionController::class, 'abrir'])
+        ->whereNumber('registro')->name('notificaciones.abrir');
 
     Route::get('/perfil', [PerfilController::class, 'edit'])->name('perfil.edit');
     Route::put('/perfil', [PerfilController::class, 'update'])->name('perfil.update');
@@ -41,10 +56,14 @@ Route::middleware(['auth', 'rol'])->group(function () {
 
     Route::get('/agenda', [CitaController::class, 'index'])->name('citas.index');
     Route::post('/citas', [CitaController::class, 'store'])->name('citas.store');
+    Route::get('/citas/{cita}', [CitaController::class, 'show'])->name('citas.show');
     Route::get('/citas/{cita}/reagendar', [CitaController::class, 'edit'])->name('citas.edit');
     Route::put('/citas/{cita}', [CitaController::class, 'update'])->name('citas.update');
     Route::patch('/citas/{cita}/estado', [CitaController::class, 'cambiarEstado'])->name('citas.estado');
     Route::get('/citas/{cita}/cancelar', [CitaController::class, 'confirmarCancelacion'])->name('citas.cancelar');
+    Route::get('/citas/{cita}/atencion', [AtencionCitaController::class, 'create'])->name('citas.atencion.create');
+    Route::post('/citas/{cita}/atencion', [AtencionCitaController::class, 'store'])->name('citas.atencion.store');
+    Route::post('/citas/{cita}/recordatorio', [RecordatorioCitaController::class, 'enviar'])->name('citas.recordatorio.enviar');
 
     Route::resource('pacientes', PacienteController::class)->except('destroy');
 
@@ -63,6 +82,8 @@ Route::middleware(['auth', 'rol'])->group(function () {
         Route::get('/pacientes/{paciente}/ficha/exportar', [ExportacionFichaController::class, 'imprimir'])->name('fichas.exportar');
         Route::get('/pacientes/{paciente}/ficha/exportar/json', [ExportacionFichaController::class, 'descargar'])->name('fichas.exportar.json');
         Route::get('/pacientes/{paciente}/ficha/exportar/pdf', [ExportacionFichaController::class, 'pdf'])->name('fichas.exportar.pdf');
+        Route::get('/pacientes/{paciente}/ficha/exportar/seccion/{seccion}/{formato}', [ExportacionFichaController::class, 'seccion'])
+            ->whereIn('formato', ['pdf', 'imprimir'])->name('fichas.exportar.seccion');
     });
 
     Route::post('/plan/{detalle}/realizado', [PlanTratamientoController::class, 'registrar'])

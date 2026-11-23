@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\RegistrarRealizadoRequest;
 use App\Models\DetallePresupuesto;
+use App\Services\AuditoriaService;
 use App\Services\PlanTratamientoService;
 
 class PlanTratamientoController extends Controller
@@ -20,6 +21,7 @@ class PlanTratamientoController extends Controller
         ]);
 
         $presupuesto = $detalle->presupuesto;
+        AuditoriaService::registrar('ver', 'detalle_presupuestos', $detalle->id);
         $pagado = (float) $presupuesto->pagos->where('estado', 'vigente')->sum('monto');
 
         return view('fichas.tratamiento', [

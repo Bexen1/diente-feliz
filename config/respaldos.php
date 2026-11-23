@@ -10,4 +10,8 @@ return [
 
     'base_restauracion' => env('RESPALDO_BASE_PRUEBA', 'clinica_diente_feliz_restaurada'),
 
+    'destino_externo' => env('RESPALDO_DESTINO_EXTERNO'),
+
+    'aws_bin' => env('RESPALDO_AWS_BIN', 'aws'),
+
 ];

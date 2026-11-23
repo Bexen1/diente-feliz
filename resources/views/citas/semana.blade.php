@@ -8,25 +8,27 @@
                 $dia = $desde->copy()->addDays($i);
                 $delDia = $porDia->get($dia->toDateString(), collect());
                 $vigentes = $delDia->whereNotIn('estado', \App\Models\Cita::ESTADOS_LIBERAN_HORARIO)->count();
+                $bloqueosDia = $bloqueos->filter(fn ($bloqueo) => $dia->betweenIncluded($bloqueo->fecha_inicio, $bloqueo->fecha_fin));
             @endphp
             <div @class(['semana-dia', 'semana-hoy' => $dia->isToday()])>
                 <a href="{{ route('citas.index', ['fecha' => $dia->toDateString(), 'vista' => 'dia'] + $filtros) }}" class="semana-encabezado">
-                    <span>{{ ucfirst($dia->locale('es')->isoFormat('ddd D')) }}</span>
+                    <span>{{ ucfirst($dia->locale('es')->isoFormat('ddd D')) }} @if ($dia->isToday()) <span class="semana-marca-hoy">Hoy</span> @endif</span>
                     <span class="badge bg-primary-subtle text-primary-emphasis">{{ $vigentes }}</span>
                 </a>
-                @forelse ($delDia as $cita)
-                    <div @class(['semana-cita', 'semana-cita-libre' => in_array($cita->estado, \App\Models\Cita::ESTADOS_LIBERAN_HORARIO)])
-                         style="border-left-color: {{ $colorDoctor[$cita->doctor_id] ?? '#888' }};">
-                        <div class="d-flex justify-content-between gap-1">
-                            <strong class="mono">{{ $cita->hora_inicio->format('H:i') }}</strong>
-                            <span class="small text-body-secondary">{{ $cita->box->nombre }}</span>
-                        </div>
-                        <div class="text-truncate">{{ $cita->paciente->nombre }}</div>
-                        <div class="small text-body-secondary text-truncate">{{ $cita->doctor->nombre }}</div>
-                        @if (in_array($cita->estado, \App\Models\Cita::ESTADOS_LIBERAN_HORARIO) || $cita->estado === 'atendida')
-                            <div class="mt-1">@include('partials.estado-cita', ['estado' => $cita->estado])</div>
-                        @endif
+                @foreach ($bloqueosDia as $bloqueo)
+                    @php
+                        $feriado = Str::startsWith($bloqueo->motivo, 'Feriado:');
+                    @endphp
+                    <div class="semana-aviso">
+                        <strong>{{ $feriado ? 'Feriado' : 'Bloqueo' }}</strong>
+                        <span>{{ $feriado ? trim(Str::after($bloqueo->motivo, 'Feriado:')) : $bloqueo->alcance.' · '.$bloqueo->motivo }}</span>
                     </div>
+                @endforeach
+                @forelse ($delDia as $cita)
+                    <a href="{{ route('citas.show', $cita) }}" @class(['semana-cita', 'semana-cita-libre' => in_array($cita->estado, \App\Models\Cita::ESTADOS_LIBERAN_HORARIO)])
+                         style="border-left-color: {{ $colorDoctor[$cita->doctor_id] ?? '#888' }};">
+                        @include('citas.tarjeta-contenido')
+                    </a>
                 @empty
                     <p class="small text-body-secondary mb-0 px-1">Sin citas</p>
                 @endforelse

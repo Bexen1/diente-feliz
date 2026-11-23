@@ -12,7 +12,9 @@ use App\Models\Doctor;
 use App\Models\Paciente;
 use App\Models\Sucursal;
 use App\Services\CitaService;
+use App\Services\RecordatorioCitaService;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class CitaController extends Controller
@@ -45,8 +47,9 @@ class CitaController extends Controller
             ->orderBy('sucursal_id')->orderBy('nombre')->get();
 
         $citas = Cita::with(['paciente', 'doctor.usuario', 'box'])
+            ->visiblesPara($usuario)
             ->whereBetween('hora_inicio', [$desde, $hasta])
-            ->when($soloPropia || $doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
+            ->when(! $soloPropia && $doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
             ->when($boxId, fn ($q) => $q->where('box_id', $boxId))
             ->when($sucursalId, fn ($q) => $q->whereHas('box', fn ($b) => $b->where('sucursal_id', $sucursalId)))
             ->orderBy('hora_inicio')
@@ -103,12 +106,52 @@ class CitaController extends Controller
         ]);
     }
 
+    public function show(Request $request, Cita $cita, RecordatorioCitaService $recordatorios)
+    {
+        Gate::authorize('ver', $cita);
+
+        $cita->load(['paciente', 'doctor.usuario', 'box.sucursal', 'atencion']);
+        $enPanel = $request->boolean('panel');
+        $atencionesDelDia = null;
+        $variasCitasAtendidas = false;
+        $recordatorio = $cita->recordatorios()->where('version', $cita->version_recordatorio)
+            ->where('canal', $cita->paciente->canal_recordatorios)->first();
+        $puedeEnviar = $cita->hora_inicio->isFuture() && in_array($cita->estado, RecordatorioCitaService::PENDIENTES, true)
+            && $recordatorios->canalActivo($cita->paciente->canal_recordatorios)
+            && ($recordatorio === null || $recordatorio->estado === 'fallido');
+
+        $usuario = $request->user();
+        $dentroDeSucursal = $usuario->esAdministrador() || $usuario->sucursal_clinica_id === null
+            || $usuario->sucursal_clinica_id === $cita->box->sucursal_id;
+        if ($cita->estado === 'atendida' && $dentroDeSucursal && Gate::allows('verFicha', $cita->paciente)) {
+            $dia = $cita->hora_inicio->toDateString();
+            if ($cita->atencion) {
+                $atencionesDelDia = collect([$cita->atencion]);
+            } else {
+                $variasCitasAtendidas = $cita->paciente->citas()->whereKeyNot($cita->id)
+                    ->where('doctor_id', $cita->doctor_id)->where('estado', 'atendida')
+                    ->whereDate('hora_inicio', $dia)->exists();
+                $ficha = $cita->paciente->ficha;
+                $atencionesDelDia = $variasCitasAtendidas || $ficha === null ? collect() : $ficha->evoluciones()
+                    ->whereNull('cita_id')->where('doctor_id', $cita->doctor_id)->whereDate('fecha', $dia)->orderBy('id')->get();
+            }
+        }
+
+        $datos = compact('cita', 'enPanel', 'atencionesDelDia', 'variasCitasAtendidas', 'recordatorio', 'puedeEnviar');
+
+        if ($enPanel) {
+            return response()->view('citas.detalle', $datos)->header('Cache-Control', 'private, no-store');
+        }
+
+        return response()->view('citas.show', $datos)->header('Cache-Control', 'private, no-store');
+    }
+
     public function update(CitaRequest $request, Cita $cita)
     {
         Gate::authorize('modificar', $cita);
         Gate::authorize('agendarPara', [Cita::class, (int) $request->validated('doctor_id')]);
 
-        $this->citas->reagendar($cita, $request->datos());
+        $cita = $this->citas->reagendar($cita, $request->datos());
 
         return redirect()->route('citas.index', ['fecha' => $cita->hora_inicio->toDateString()])
             ->with('exito', 'Cita reagendada.');

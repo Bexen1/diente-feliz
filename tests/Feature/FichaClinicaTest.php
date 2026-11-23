@@ -8,6 +8,7 @@ use App\Models\Radiografia;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -68,6 +69,33 @@ class FichaClinicaTest extends TestCase
 
         $evolucion = FichaClinica::where('paciente_id', 1)->first()->evoluciones()->first();
         $this->assertSame($this->usuario('camila')->doctor->id, $evolucion->doctor_id);
+        $this->assertSame('Caries en pieza 14', $evolucion->diagnostico);
+
+        $log = AuditoriaLog::where('tabla_afectada', 'evoluciones')->where('registro_id', $evolucion->id)->firstOrFail();
+        $guardado = json_decode($log->getRawOriginal('payload_cambios_json'), true)['despues'];
+        $this->assertSame('(texto clínico omitido)', $guardado['diagnostico']);
+        $this->assertSame('(texto clínico omitido)', $guardado['tratamiento_realizado']);
+        $this->assertSame($evolucion->doctor_id, $guardado['doctor_id']);
+    }
+
+    public function test_auditoria_oculta_texto_clinico_de_registros_anteriores(): void
+    {
+        DB::table('auditoria_logs')->insert([
+            'accion' => 'actualizar',
+            'tabla_afectada' => 'fichas_clinicas',
+            'registro_id' => 1,
+            'created_at' => now(),
+            'payload_cambios_json' => json_encode([
+                'antes' => ['evolucion_general' => 'Nota anterior confidencial'],
+                'despues' => ['evolucion_general' => 'Nota nueva confidencial'],
+            ]),
+        ]);
+
+        $this->actingAs($this->usuario('admin'))->get('/auditoria?tabla=fichas_clinicas')
+            ->assertOk()
+            ->assertSee('texto clínico omitido')
+            ->assertDontSee('Nota anterior confidencial')
+            ->assertDontSee('Nota nueva confidencial');
     }
 
     public function test_radiografia_valida_se_guarda_en_disco_privado(): void

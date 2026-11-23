@@ -22,6 +22,7 @@ class UsuarioRequest extends FormRequest
             'email' => ['required', 'email', 'max:150', Rule::unique('usuarios', 'email')->ignore($usuario)],
             'rol_id' => ['required', 'integer', 'exists:roles,id'],
             'activo' => ['required', 'boolean'],
+            'sucursal_clinica_id' => ['nullable', 'integer', 'exists:sucursales,id'],
             'password' => [$usuario ? 'nullable' : 'required', 'confirmed', Password::min(12)->uncompromised()],
         ];
     }

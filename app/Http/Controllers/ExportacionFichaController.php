@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FichaVerRequest;
 use App\Models\Paciente;
 use App\Services\AuditoriaService;
 use App\Services\ExportacionFichaService;
@@ -37,5 +38,26 @@ class ExportacionFichaController extends Controller
         return response()->json($datos, 200, [
             'Content-Disposition' => 'attachment; filename="'.$nombre.'"',
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    public function seccion(FichaVerRequest $request, Paciente $paciente, string $seccion, string $formato, PdfService $pdf)
+    {
+        abort_unless(isset(ExportacionFichaService::SECCIONES[$seccion]), 404);
+        $pieza = $request->validated('pieza');
+        $datos = $this->exportacion->seccion($paciente, $seccion, $pieza === null ? null : (int) $pieza);
+        $archivo = 'ficha-'.$seccion.'-'.$paciente->rut.'-'.now()->format('Ymd').'.pdf';
+        $orientacion = in_array($seccion, ['odontograma', 'radiografias'], true) ? 'landscape' : 'portrait';
+
+        AuditoriaService::registrar('exportar', 'pacientes', $paciente->id, null, [
+            'formato' => $formato, 'seccion' => $seccion, 'pieza' => $datos['pieza'],
+        ]);
+
+        $respuesta = $formato === 'imprimir'
+            ? $pdf->vistaImprimible('pdf.ficha-seccion', $datos, $archivo, $orientacion)
+            : $pdf->descargar('pdf.ficha-seccion', $datos, $archivo, $orientacion);
+
+        $respuesta->headers->set('Cache-Control', 'private, no-store');
+
+        return $respuesta;
     }
 }

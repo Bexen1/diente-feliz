@@ -16,9 +16,10 @@
             @endif
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            @if ($usuario->puede('fichas.gestionar'))
+            @can('verFicha', $paciente)
                 <a href="{{ route('fichas.show', $paciente) }}" class="btn btn-primary"><i class="bi bi-clipboard2-pulse"></i> Ficha clínica</a>
-            @endif
+                <a href="{{ route('fichas.show', $paciente) }}#historial-ficha" class="btn btn-outline-primary"><i class="bi bi-clock-history"></i> Historial de ficha</a>
+            @endcan
             @if ($usuario->puede('presupuestos.gestionar'))
                 <a href="{{ route('presupuestos.create', ['paciente_id' => $paciente->id]) }}" class="btn btn-outline-primary"><i class="bi bi-receipt"></i> Nuevo presupuesto</a>
             @endif
@@ -52,7 +53,7 @@
         <div class="col-lg-6">
             <div class="panel h-100">
                 <h2><i class="bi bi-heart-pulse"></i> Antecedentes de salud</h2>
-                @if ($usuario->puede('pacientes.salud'))
+                @can('antecedentes', $paciente)
                     <dl class="row mb-0">
                         <dt class="col-sm-4">Alergias</dt><dd class="col-sm-8">{{ $paciente->alergias ?: 'Sin registro' }}</dd>
                         <dt class="col-sm-4">Patologías base</dt><dd class="col-sm-8">{{ $paciente->patologias ?: 'Sin registro' }}</dd>
@@ -60,19 +61,27 @@
                     </dl>
                 @else
                     <p class="text-body-secondary mb-0">Información restringida al personal clínico.</p>
-                @endif
+                @endcan
             </div>
         </div>
 
-        <div class="col-lg-7">
-            <div class="panel tabla-contenedor">
+        <div class="col-lg-7 historial-con-detalle historial-citas-paciente" data-historial-detalle>
+            <div id="historial-citas" class="panel tabla-contenedor" data-lista-detalle>
                 <h2><i class="bi bi-clock-history"></i> Historial de citas</h2>
                 <table class="table table-sm align-middle mb-0">
                     <thead><tr><th>Fecha</th><th>Doctor</th><th>Box</th><th>Estado</th></tr></thead>
                     <tbody>
                     @forelse ($paciente->citas as $cita)
-                        <tr>
-                            <td class="mono">{{ $cita->hora_inicio->format('d/m/Y H:i') }}</td>
+                        <tr @can('ver', $cita) data-detalle-fila @endcan>
+                            <td class="mono">
+                                @can('ver', $cita)
+                                    <a href="{{ route('citas.show', $cita) }}" data-abrir-detalle aria-controls="panel-cita">
+                                        {{ $cita->hora_inicio->format('d/m/Y H:i') }}
+                                    </a>
+                                @else
+                                    {{ $cita->hora_inicio->format('d/m/Y H:i') }}
+                                @endcan
+                            </td>
                             <td>{{ $cita->doctor->nombre }}</td>
                             <td>{{ $cita->box->nombre }}</td>
                             <td>@include('partials.estado-cita', ['estado' => $cita->estado])</td>
@@ -83,6 +92,7 @@
                     </tbody>
                 </table>
             </div>
+            @include('partials.panel-detalle', ['panelId' => 'panel-cita', 'panelTitulo' => 'Detalle de cita'])
         </div>
 
         @if ($usuario->puede('presupuestos.ver', 'presupuestos.gestionar', 'pagos.registrar'))
@@ -114,3 +124,7 @@
         @endif
     </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/panel-detalle.js') }}"></script>
+@endpush

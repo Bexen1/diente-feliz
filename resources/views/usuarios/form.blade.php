@@ -32,6 +32,17 @@
             @error('rol_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
+        <div class="mb-3">
+            <label for="sucursal_clinica_id" class="form-label">Limitar acceso clínico a sucursal</label>
+            <select id="sucursal_clinica_id" name="sucursal_clinica_id" class="form-select">
+                <option value="">Sin restricción de sucursal</option>
+                @foreach ($sucursales as $sucursal)
+                    <option value="{{ $sucursal->id }}" @selected(old('sucursal_clinica_id', $usuario->sucursal_clinica_id) == $sucursal->id)>{{ $sucursal->nombre }}</option>
+                @endforeach
+            </select>
+            @error('sucursal_clinica_id') <div class="text-danger small">{{ $message }}</div> @enderror
+        </div>
+
         @if ($esUnoMismo)
             <input type="hidden" name="activo" value="1">
         @else

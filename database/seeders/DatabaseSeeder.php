@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         if (! app()->environment('testing')) {
-            $this->call(DemoSeeder::class);
+            $this->call([DemoSeeder::class, AgendaFinDeAnoSeeder::class]);
         }
     }
 }

@@ -26,6 +26,9 @@
                     {{ ucfirst($fecha->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY')) }}
                 @endif
             </small>
+            @if ($vista === 'dia' && $fecha->isToday())
+                <span class="badge bg-primary-subtle text-primary-emphasis ms-1">Hoy</span>
+            @endif
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <div class="btn-group" role="group" aria-label="Vista de la agenda">
@@ -38,52 +41,61 @@
         </div>
     </div>
 
-    <form method="GET" class="panel mb-3 row g-2 align-items-end">
-        <input type="hidden" name="vista" value="{{ $vista }}">
-        <div class="col-sm-6 col-lg-2">
-            <label for="filtro-fecha" class="form-label">Día</label>
-            <input type="date" id="filtro-fecha" name="fecha" value="{{ $fecha->toDateString() }}" class="form-control">
-        </div>
-        @unless ($soloPropia)
+    <form method="GET" class="panel mb-3">
+        <div class="row g-2 align-items-end">
+            <input type="hidden" name="vista" value="{{ $vista }}">
+            <div class="col-sm-6 col-lg-2">
+                <label for="filtro-fecha" class="form-label">Día</label>
+                <input type="date" id="filtro-fecha" name="fecha" value="{{ $fecha->toDateString() }}" class="form-control">
+            </div>
+            @unless ($soloPropia)
+                <div class="col-sm-6 col-lg-3">
+                    <label for="filtro-doctor" class="form-label">Profesional</label>
+                    <select id="filtro-doctor" name="doctor_id" class="form-select">
+                        <option value="">Todos</option>
+                        @foreach ($doctores as $doctor)
+                            <option value="{{ $doctor->id }}" @selected($filtroDoctor == $doctor->id)>{{ $doctor->nombre }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endunless
             <div class="col-sm-6 col-lg-3">
-                <label for="filtro-doctor" class="form-label">Profesional</label>
-                <select id="filtro-doctor" name="doctor_id" class="form-select">
-                    <option value="">Todos</option>
-                    @foreach ($doctores as $doctor)
-                        <option value="{{ $doctor->id }}" @selected($filtroDoctor == $doctor->id)>{{ $doctor->nombre }}</option>
+                <label for="filtro-sucursal" class="form-label">Sucursal</label>
+                <select id="filtro-sucursal" name="sucursal_id" class="form-select">
+                    <option value="">Todas</option>
+                    @foreach ($sucursales as $sucursal)
+                        <option value="{{ $sucursal->id }}" @selected($filtroSucursal == $sucursal->id)>{{ $sucursal->nombre }}</option>
                     @endforeach
                 </select>
             </div>
-        @endunless
-        <div class="col-sm-6 col-lg-3">
-            <label for="filtro-sucursal" class="form-label">Sucursal</label>
-            <select id="filtro-sucursal" name="sucursal_id" class="form-select">
-                <option value="">Todas</option>
-                @foreach ($sucursales as $sucursal)
-                    <option value="{{ $sucursal->id }}" @selected($filtroSucursal == $sucursal->id)>{{ $sucursal->nombre }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-sm-6 col-lg-2">
-            <label for="filtro-box" class="form-label">Box</label>
-            <select id="filtro-box" name="box_id" class="form-select">
-                <option value="">Todos</option>
-                @foreach ($todosLosBox as $box)
-                    <option value="{{ $box->id }}" @selected($filtroBox == $box->id)>{{ $box->nombre }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-sm-12 col-lg-2">
-            <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-funnel"></i> Filtrar</button>
+            <div class="col-sm-6 col-lg-2">
+                <label for="filtro-box" class="form-label">Box</label>
+                <select id="filtro-box" name="box_id" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach ($todosLosBox as $box)
+                        <option value="{{ $box->id }}" @selected($filtroBox == $box->id)>{{ $box->nombre }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-sm-12 col-lg-2">
+                <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-funnel"></i> Filtrar</button>
+            </div>
         </div>
     </form>
 
-    @foreach ($bloqueos as $bloqueo)
-        <div class="alert alert-warning align-items-center">
-            <i class="bi bi-calendar-x"></i>
-            <span><strong>{{ $bloqueo->alcance }}</strong> · bloqueado {{ $bloqueo->periodo }} · {{ $bloqueo->motivo }}</span>
-        </div>
-    @endforeach
+    @if ($vista === 'dia')
+        @foreach ($bloqueos as $bloqueo)
+            @php
+                $feriado = Str::startsWith($bloqueo->motivo, 'Feriado:');
+            @endphp
+            <div class="alert alert-warning agenda-aviso">
+                <i class="bi {{ $feriado ? 'bi-calendar-event' : 'bi-calendar-x' }}" aria-hidden="true"></i>
+                <div><strong>{{ $feriado ? trim(Str::after($bloqueo->motivo, 'Feriado:')) : $bloqueo->motivo }}</strong>
+                    <div class="small">{{ $feriado ? 'Feriado' : 'Bloqueo' }} · {{ $bloqueo->alcance }} · {{ $bloqueo->periodo }}</div>
+                </div>
+            </div>
+        @endforeach
+    @endif
 
     <div class="row g-3">
         <div class="col-xl-8">
@@ -92,7 +104,7 @@
             @else
             <div class="panel agenda-contenedor">
                 <div class="agenda" id="agenda"
-                     style="grid-template-columns: 56px repeat({{ max($boxes->count(), 1) }}, minmax(140px, 1fr)); grid-template-rows: auto repeat({{ count($franjas) }}, 22px);">
+                     style="grid-template-columns: 56px repeat({{ max($boxes->count(), 1) }}, minmax(156px, 1fr)); grid-template-rows: auto repeat({{ count($franjas) }}, 30px);">
                     <div class="agenda-encabezado" style="grid-column: 1; grid-row: 1;"></div>
                     @foreach ($boxes as $i => $box)
                         <div class="agenda-encabezado" style="grid-column: {{ $i + 2 }}; grid-row: 1;">{{ $box->nombre }}</div>
@@ -115,10 +127,9 @@
                             $fila = $indiceFranja[$cita->hora_inicio->format('H:i')] ?? null;
                         @endphp
                         @if ($columna !== false && $fila !== null)
-                            <div class="agenda-cita" style="grid-column: {{ $columna + 2 }}; grid-row: {{ $fila + 2 }} / span {{ intdiv($cita->duracion, 15) }}; border-left-color: {{ $colorDoctor[$cita->doctor_id] ?? '#888' }};">
-                                <strong class="mono">{{ $cita->hora_inicio->format('H:i') }}</strong> · {{ $cita->paciente->nombre }}
-                                <div class="small text-body-secondary">{{ $cita->doctor->nombre }}</div>
-                            </div>
+                            <a href="{{ route('citas.show', $cita) }}" class="agenda-cita" style="grid-column: {{ $columna + 2 }}; grid-row: {{ $fila + 2 }} / span {{ intdiv($cita->duracion, 15) }}; border-left-color: {{ $colorDoctor[$cita->doctor_id] ?? '#888' }};">
+                                @include('citas.tarjeta-contenido')
+                            </a>
                         @endif
                     @endforeach
                 </div>
@@ -221,19 +232,8 @@
                         @endif
                     </td>
                     <td class="text-end text-nowrap">
-                        @can('modificar', $cita)
-                            @if (\App\Services\CitaService::pendienteDeCierre($cita))
-                                @include('citas.boton-estado', ['estado' => 'no_asistio', 'texto' => 'No asistió', 'clase' => 'btn-outline-secondary', 'icono' => 'bi-person-x'])
-                            @endif
-                            @if (in_array($cita->estado, ['agendada', 'reagendada']))
-                                @include('citas.boton-estado', ['estado' => 'confirmada', 'texto' => 'Confirmar', 'clase' => 'btn-outline-primary', 'icono' => 'bi-telephone-check'])
-                            @endif
-                            @if (in_array($cita->estado, ['agendada', 'reagendada', 'confirmada']))
-                                @include('citas.boton-estado', ['estado' => 'atendida', 'texto' => 'Atendida', 'clase' => 'btn-outline-success', 'icono' => 'bi-check2-circle'])
-                                <a href="{{ route('citas.edit', $cita) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Reagendar</a>
-                                <a href="{{ route('citas.cancelar', $cita) }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancelar</a>
-                            @endif
-                        @endcan
+                        <a href="{{ route('citas.show', $cita) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i> Ver cita</a>
+                        @include('citas.acciones')
                     </td>
                 </tr>
             @empty

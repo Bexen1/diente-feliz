@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Cita extends Model
 {
@@ -28,6 +32,14 @@ class Cita extends Model
 
     protected $fillable = ['paciente_id', 'doctor_id', 'box_id', 'hora_inicio', 'hora_fin', 'estado'];
 
+    #[Scope]
+    protected function visiblesPara(Builder $consulta, Usuario $usuario): void
+    {
+        if (! $usuario->veTodaLaAgenda()) {
+            $consulta->where('doctor_id', $usuario->doctor?->id);
+        }
+    }
+
     protected function casts(): array
     {
         return [
@@ -39,6 +51,16 @@ class Cita extends Model
     public function paciente(): BelongsTo
     {
         return $this->belongsTo(Paciente::class, 'paciente_id');
+    }
+
+    public function atencion(): HasOne
+    {
+        return $this->hasOne(Evolucion::class);
+    }
+
+    public function recordatorios(): HasMany
+    {
+        return $this->hasMany(RecordatorioCita::class);
     }
 
     public function doctor(): BelongsTo

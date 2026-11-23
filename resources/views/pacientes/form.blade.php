@@ -3,7 +3,7 @@
 @section('titulo', $paciente->exists ? 'Editar paciente' : 'Nuevo paciente')
 
 @section('contenido')
-    @php($verSalud = auth()->user()->puede('pacientes.salud'))
+    @php($verSalud = auth()->user()->can('antecedentes', $paciente))
 
     <div class="titulo-pagina">
         <h1>{{ $paciente->exists ? 'Editar paciente' : 'Nuevo paciente' }}</h1>
@@ -49,6 +49,15 @@
                     <h2><i class="bi bi-telephone"></i> Contacto</h2>
                     @include('partials.campo', ['nombre' => 'telefono', 'etiqueta' => 'Teléfono', 'valor' => $paciente->telefono])
                     @include('partials.campo', ['nombre' => 'email', 'etiqueta' => 'Correo', 'valor' => $paciente->email, 'tipo' => 'email'])
+                    <div class="mb-3">
+                        <label for="canal_recordatorios" class="form-label">Canal autorizado por el paciente</label>
+                        <select id="canal_recordatorios" name="canal_recordatorios" class="form-select">
+                            <option value="">Sin recordatorios</option>
+                            <option value="correo" @selected(old('canal_recordatorios', $paciente->canal_recordatorios) === 'correo')>Correo electrónico</option>
+                            <option value="whatsapp" @selected(old('canal_recordatorios', $paciente->canal_recordatorios) === 'whatsapp')>WhatsApp</option>
+                        </select>
+                        @error('canal_recordatorios') <div class="text-danger small">{{ $message }}</div> @enderror
+                    </div>
                     @include('partials.campo', ['nombre' => 'contacto_emergencia_nombre', 'etiqueta' => 'Contacto de emergencia', 'valor' => $paciente->contacto_emergencia_nombre])
                     @include('partials.campo', ['nombre' => 'contacto_emergencia_telefono', 'etiqueta' => 'Teléfono de emergencia', 'valor' => $paciente->contacto_emergencia_telefono])
                 </div>

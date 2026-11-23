@@ -29,6 +29,12 @@ class RespaldoCrearCommand extends Command
             collect($resultado['manifiesto']['conteos'])->map(fn ($total, $tabla) => [$tabla, $total])->values()->all()
         );
         $this->line('Radiografías incluidas: '.$resultado['manifiesto']['radiografias']);
+        if ($resultado['manifiesto']['radiografias_faltantes'] > 0) {
+            $this->warn('Faltan '.$resultado['manifiesto']['radiografias_faltantes'].' archivos referenciados por la base.');
+        }
+        if ($resultado['externo'] !== null) {
+            $this->line('Copia cifrada externa: '.$resultado['externo']);
+        }
 
         return self::SUCCESS;
     }

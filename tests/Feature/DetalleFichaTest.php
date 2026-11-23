@@ -72,7 +72,18 @@ class DetalleFichaTest extends TestCase
 
         $this->actingAs($this->usuario('camila'))->get("/pacientes/{$paciente}/ficha")
             ->assertSee(route('detalles.show', $detalle))
-            ->assertSee(route('atenciones.show', $atencion));
+            ->assertSee(route('atenciones.show', $atencion))
+            ->assertSee('id="historial-ficha"', false)
+            ->assertSee('id="panel-atencion"', false);
+
+        $this->get('/pacientes')->assertSee(route('fichas.show', $paciente).'#historial-ficha');
+        $this->get(route('atenciones.show', [$atencion, 'panel' => 1]))
+            ->assertOk()
+            ->assertSee('data-detalle-fragmento')
+            ->assertSee('Control de rutina')
+            ->assertDontSee('Menú principal');
+        $this->actingAs($this->usuario('valentina'))
+            ->get(route('atenciones.show', [$atencion, 'panel' => 1]))->assertForbidden();
     }
 
     public function test_recepcionista_no_ve_detalles_clinicos(): void

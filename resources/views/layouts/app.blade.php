@@ -18,6 +18,7 @@
         ['inicio', 'Inicio', 'bi-house-door', true],
         ['citas.index', 'Agenda', 'bi-calendar3', true],
         ['pacientes.index', 'Pacientes', 'bi-people', true],
+        ['notificaciones.index', 'Notificaciones', 'bi-bell', true],
         ['presupuestos.index', 'Presupuestos y pagos', 'bi-receipt', $usuario->puede('presupuestos.ver', 'presupuestos.gestionar', 'pagos.registrar')],
         ['dashboard', 'Dashboard', 'bi-bar-chart-line', $usuario->puede('dashboard.ver')],
         ['reportes.index', 'Reportes', 'bi-file-earmark-bar-graph', $usuario->puede('reportes.ver')],
@@ -33,9 +34,33 @@
         ['tratamientos.index', 'Tratamientos', 'bi-clipboard2-pulse', $mantenedores],
         ['auditoria.index', 'Auditoría', 'bi-shield-check', $usuario->puede('auditoria.ver')],
     ], fn ($opcion) => $opcion[3]);
+    $rutasRapidas = ['citas.index', 'pacientes.index', 'notificaciones.index'];
     $palabras = array_values(array_filter(explode(' ', $usuario->nombre), fn ($p) => ! str_ends_with($p, '.')));
     $iniciales = mb_strtoupper(mb_substr($palabras[0] ?? '', 0, 1).mb_substr($palabras[1] ?? '', 0, 1));
 @endphp
+<header class="barra-movil no-imprimir">
+    <a href="{{ route('inicio') }}" class="marca">
+        <span class="marca-logo">@include('partials.logo')</span>
+        <span class="marca-nombre">Diente Feliz</span>
+    </a>
+    <details class="menu-movil">
+        <summary class="btn btn-sm btn-outline-primary"><i class="bi bi-list" aria-hidden="true"></i> Menú</summary>
+        <div class="menu-movil-panel">
+            <nav class="menu" aria-label="Más opciones">
+                @include('partials.menu', ['enlaces' => array_filter($menu, fn ($opcion) => ! in_array($opcion[0], $rutasRapidas, true))])
+            </nav>
+            @include('partials.menu-usuario')
+        </div>
+    </details>
+    <nav class="menu menu-rapido" aria-label="Accesos rápidos">
+        @foreach ($menu as [$ruta, $texto, $icono])
+            @if (in_array($ruta, $rutasRapidas, true))
+                @include('partials.enlace-menu', compact('ruta', 'texto', 'icono'))
+            @endif
+        @endforeach
+    </nav>
+</header>
+
 <div class="d-md-flex min-vh-100">
     <aside class="barra-lateral no-imprimir">
         <a href="{{ route('inicio') }}" class="marca">
@@ -47,48 +72,10 @@
         </a>
 
         <nav class="menu" aria-label="Menú principal">
-            @foreach ($menu as [$ruta, $texto, $icono])
-                @if (Route::has($ruta))
-                    <a href="{{ route($ruta) }}" @class(['activo' => request()->routeIs(Str::before($ruta, '.').'*')])>
-                        <i class="bi {{ $icono }}"></i><span>{{ $texto }}</span>
-                    </a>
-                @endif
-            @endforeach
-
-            @if ($menuAdmin !== [])
-                <div class="menu-titulo">Administración</div>
-                @foreach ($menuAdmin as [$ruta, $texto, $icono])
-                    @if (Route::has($ruta))
-                        <a href="{{ route($ruta) }}" @class(['activo' => request()->routeIs(Str::before($ruta, '.').'*')])>
-                            <i class="bi {{ $icono }}"></i><span>{{ $texto }}</span>
-                        </a>
-                    @endif
-                @endforeach
-            @endif
+            @include('partials.menu', ['enlaces' => $menu])
         </nav>
 
-        <div class="usuario-actual">
-            <div class="d-flex align-items-center gap-2">
-                <span class="avatar" aria-hidden="true">{{ $iniciales }}</span>
-                <div class="text-truncate">
-                    <div class="usuario-nombre text-truncate">{{ $usuario->nombre }}</div>
-                    <span class="etiqueta-rol">{{ $usuario->rol->nombre }}</span>
-                </div>
-            </div>
-            <div class="usuario-acciones">
-                <a href="{{ route('perfil.edit') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person"></i> Perfil</a>
-                <form method="POST" action="{{ route('perfil.tema') }}">
-                    @csrf
-                    @method('PUT')
-                    <input type="hidden" name="tema" value="{{ $temaSiguiente }}">
-                    <button type="submit" class="btn btn-sm btn-outline-secondary boton-tema" aria-label="{{ $temaNombre }}" title="{{ $temaNombre }}"><i class="bi {{ $temaIcono }}"></i></button>
-                </form>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-box-arrow-right"></i> Salir</button>
-                </form>
-            </div>
-        </div>
+        @include('partials.menu-usuario')
     </aside>
 
     <main class="flex-grow-1 p-3 p-md-4 p-xl-5 contenido">

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UsuarioRequest;
 use App\Models\Rol;
+use App\Models\Sucursal;
 use App\Models\Usuario;
 use App\Services\AuditoriaService;
 
@@ -19,7 +20,7 @@ class UsuarioController extends Controller
 
     public function create()
     {
-        return view('usuarios.form', ['usuario' => new Usuario, 'roles' => Rol::orderBy('id')->get()]);
+        return $this->formulario(new Usuario);
     }
 
     public function store(UsuarioRequest $request)
@@ -37,7 +38,7 @@ class UsuarioController extends Controller
 
     public function edit(Usuario $usuario)
     {
-        return view('usuarios.form', ['usuario' => $usuario, 'roles' => Rol::orderBy('id')->get()]);
+        return $this->formulario($usuario);
     }
 
     public function update(UsuarioRequest $request, Usuario $usuario)
@@ -63,5 +64,14 @@ class UsuarioController extends Controller
         }
 
         return redirect()->route('usuarios.index')->with('exito', 'Usuario actualizado.');
+    }
+
+    private function formulario(Usuario $usuario)
+    {
+        return view('usuarios.form', [
+            'usuario' => $usuario,
+            'roles' => Rol::orderBy('id')->get(),
+            'sucursales' => Sucursal::orderBy('nombre')->get(),
+        ]);
     }
 }

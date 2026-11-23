@@ -9,6 +9,7 @@ use App\Models\Paciente;
 use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class PacienteController extends Controller
 {
@@ -54,16 +55,17 @@ class PacienteController extends Controller
             'presupuestos' => fn ($q) => $q->orderByDesc('created_at'),
         ]);
 
-        if (auth()->user()->puede('pacientes.salud')) {
+        if (Gate::allows('antecedentes', $paciente)) {
             AuditoriaService::registrar('ver', 'pacientes', $paciente->id);
         }
 
-        return view('pacientes.show', compact('paciente'));
+        return response()->view('pacientes.show', compact('paciente'))->header('Cache-Control', 'private, no-store');
     }
 
     public function edit(Paciente $paciente)
     {
-        return view('pacientes.form', ['paciente' => $paciente, 'convenios' => Convenio::orderBy('institucion')->get()]);
+        return response()->view('pacientes.form', ['paciente' => $paciente, 'convenios' => Convenio::orderBy('institucion')->get()])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function update(PacienteRequest $request, Paciente $paciente)

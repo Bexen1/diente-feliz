@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AuditoriaLog;
+use App\Models\Cita;
 use App\Models\FichaClinica;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class OdontogramaService
 
     public const CARAS = ['vestibular', 'lingual', 'mesial', 'distal', 'oclusal'];
 
-    public function historial(FichaClinica $ficha, ?int $pieza = null, int $limite = 15, ?string $dia = null): Collection
+    public function historial(FichaClinica $ficha, ?int $pieza = null, int $limite = 15, ?string $dia = null, ?int $citaId = null): Collection
     {
         return AuditoriaLog::with('usuario')
             ->where('tabla_afectada', 'fichas_clinicas')
@@ -35,6 +36,7 @@ class OdontogramaService
             ->where('accion', 'actualizar_odontograma')
             ->when($pieza, fn ($q) => $q->whereRaw("jsonb_exists(payload_cambios_json->'despues', ?)", [(string) $pieza]))
             ->when($dia, fn ($q) => $q->whereDate('created_at', $dia))
+            ->when($citaId, fn ($q) => $q->where('payload_cambios_json->despues->cita_id', (string) $citaId))
             ->orderByDesc('id')
             ->limit($limite)
             ->get()
@@ -59,9 +61,9 @@ class OdontogramaService
         return array_merge(...array_merge(...array_values(self::FILAS)));
     }
 
-    public function registrarHallazgo(FichaClinica $ficha, int $pieza, string $estado, array $caras): void
+    public function registrarHallazgo(FichaClinica $ficha, int $pieza, string $estado, array $caras, ?Cita $cita = null): void
     {
-        DB::transaction(function () use ($ficha, $pieza, $estado, $caras) {
+        DB::transaction(function () use ($ficha, $pieza, $estado, $caras, $cita) {
             $ficha = FichaClinica::lockForUpdate()->findOrFail($ficha->id);
 
             $odontograma = $ficha->estado_odontograma_json ?? [];
@@ -83,7 +85,7 @@ class OdontogramaService
             $ficha->update(['estado_odontograma_json' => $odontograma]);
 
             AuditoriaService::registrar('actualizar_odontograma', 'fichas_clinicas', $ficha->id,
-                [(string) $pieza => $antes], [(string) $pieza => $despues]);
+                [(string) $pieza => $antes], [(string) $pieza => $despues] + ($cita ? ['cita_id' => $cita->id] : []));
         });
     }
 }
