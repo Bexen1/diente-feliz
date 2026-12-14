@@ -12,7 +12,8 @@
 
 @section('contenido')
     @php
-        $filtros = ['doctor_id' => $filtroDoctor, 'box_id' => $filtroBox, 'sucursal_id' => $filtroSucursal, 'vista' => $vista];
+        $filtros = ['doctor_id' => $filtroDoctor, 'box_id' => $filtroBox, 'sucursal_id' => $filtroSucursal, 'vista' => $vista, 'buscar' => $buscar !== '' ? $buscar : null];
+        $contextoAgenda = array_filter(['fecha' => $fecha->toDateString()] + $filtros, fn ($valor) => $valor !== null);
         $paso = $vista === 'semana' ? 7 : 1;
     @endphp
 
@@ -31,6 +32,9 @@
             @endif
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            @if (! $soloPropia)
+                <a href="{{ route('lista-espera.index') }}" class="btn btn-outline-primary"><i class="bi bi-list-check" aria-hidden="true"></i> Lista de espera</a>
+            @endif
             <div class="btn-group" role="group" aria-label="Vista de la agenda">
                 <a href="{{ route('citas.index', ['fecha' => $fecha->toDateString(), 'vista' => 'dia'] + $filtros) }}" @class(['btn', 'btn-primary' => $vista === 'dia', 'btn-outline-primary' => $vista !== 'dia'])><i class="bi bi-calendar-day"></i> Día</a>
                 <a href="{{ route('citas.index', ['fecha' => $fecha->toDateString(), 'vista' => 'semana'] + $filtros) }}" @class(['btn', 'btn-primary' => $vista === 'semana', 'btn-outline-primary' => $vista !== 'semana'])><i class="bi bi-calendar-week"></i> Semana</a>
@@ -77,11 +81,19 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-sm-12 col-lg-2">
-                <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-funnel"></i> Filtrar</button>
+            <div class="col-sm-6 col-lg-4">
+                @include('partials.buscar-paciente', ['id' => 'buscar-agenda'])
+            </div>
+            <div class="col-auto d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+                @if ($buscar !== '')
+                    <a href="{{ route('citas.index', \Illuminate\Support\Arr::except($contextoAgenda, 'buscar')) }}" class="btn btn-outline-secondary">Ver agenda completa</a>
+                @endif
             </div>
         </div>
     </form>
+
+    @include('lista-espera.cupos-agenda')
 
     @if ($vista === 'dia')
         @foreach ($bloqueos as $bloqueo)
@@ -99,7 +111,9 @@
 
     <div class="row g-3">
         <div class="col-xl-8">
-            @if ($vista === 'semana')
+            @if ($buscar !== '')
+                @include('citas.tabla-agenda', ['tituloCitas' => 'Citas encontradas'])
+            @elseif ($vista === 'semana')
                 @include('citas.semana')
             @else
             <div class="panel agenda-contenedor">
@@ -127,7 +141,7 @@
                             $fila = $indiceFranja[$cita->hora_inicio->format('H:i')] ?? null;
                         @endphp
                         @if ($columna !== false && $fila !== null)
-                            <a href="{{ route('citas.show', $cita) }}" class="agenda-cita" style="grid-column: {{ $columna + 2 }}; grid-row: {{ $fila + 2 }} / span {{ intdiv($cita->duracion, 15) }}; border-left-color: {{ $colorDoctor[$cita->doctor_id] ?? '#888' }};">
+                            <a href="{{ route('citas.show', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="agenda-cita" style="grid-column: {{ $columna + 2 }}; grid-row: {{ $fila + 2 }} / span {{ intdiv($cita->duracion, 15) }}; border-left-color: {{ $colorDoctor[$cita->doctor_id] ?? '#888' }};">
                                 @include('citas.tarjeta-contenido')
                             </a>
                         @endif
@@ -212,36 +226,10 @@
         </div>
     </div>
 
-    @if ($vista === 'dia')
-    <div class="panel mt-3 tabla-contenedor">
-        <h2><i class="bi bi-list-check"></i> Citas del día</h2>
-        <table class="table align-middle mb-0">
-            <thead><tr><th>Hora</th><th>Paciente</th><th>RUT</th><th>Dentista</th><th>Box</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-            @forelse ($citas as $cita)
-                <tr>
-                    <td class="mono">{{ $cita->hora_inicio->format('H:i') }}–{{ $cita->hora_fin->format('H:i') }}</td>
-                    <td><a href="{{ route('pacientes.show', $cita->paciente) }}">{{ $cita->paciente->nombre }}</a></td>
-                    <td class="mono">{{ $cita->paciente->rut }}</td>
-                    <td>{{ $cita->doctor->nombre }}</td>
-                    <td>{{ $cita->box->nombre }}</td>
-                    <td>
-                        @include('partials.estado-cita', ['estado' => $cita->estado])
-                        @if (\App\Services\CitaService::pendienteDeCierre($cita))
-                            <span class="badge bg-warning-subtle text-warning-emphasis"><i class="bi bi-hourglass-bottom"></i> Pendiente de cierre</span>
-                        @endif
-                    </td>
-                    <td class="text-end text-nowrap">
-                        <a href="{{ route('citas.show', $cita) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i> Ver cita</a>
-                        @include('citas.acciones')
-                    </td>
-                </tr>
-            @empty
-                <tr><td colspan="7" class="text-body-secondary">No hay citas para este día.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
-    </div>
+    @if ($vista === 'dia' && $buscar === '')
+        <div class="mt-3">
+            @include('citas.tabla-agenda', ['tituloCitas' => 'Citas del día'])
+        </div>
     @endif
 @endsection
 

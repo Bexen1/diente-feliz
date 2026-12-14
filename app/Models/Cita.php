@@ -40,6 +40,15 @@ class Cita extends Model
         }
     }
 
+    #[Scope]
+    protected function adelantablesPara(Builder $consulta, Usuario $usuario): void
+    {
+        $consulta->visiblesPara($usuario)->whereIn('estado', self::ESTADOS_VIGENTES)->where('hora_inicio', '>', now());
+        if (! $usuario->esAdministrador() && $usuario->sucursal_clinica_id !== null) {
+            $consulta->whereHas('box', fn ($q) => $q->where('sucursal_id', $usuario->sucursal_clinica_id));
+        }
+    }
+
     protected function casts(): array
     {
         return [

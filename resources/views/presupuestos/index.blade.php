@@ -13,6 +13,7 @@
     </div>
 
     <form method="GET" class="panel mb-3 d-flex gap-2 align-items-end flex-wrap">
+        <div>@include('partials.buscar-paciente', ['id' => 'buscar-presupuesto'])</div>
         <div>
             <label for="estado" class="form-label">Estado</label>
             <select id="estado" name="estado" class="form-select">
@@ -22,7 +23,31 @@
                 @endforeach
             </select>
         </div>
+        @if ($verPagos)
+            <div>
+                <label for="saldo" class="form-label">Saldo</label>
+                <select id="saldo" name="saldo" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="pendiente" @selected($saldo === 'pendiente')>Con saldo pendiente</option>
+                    <option value="antiguo" @selected($saldo === 'antiguo')>Pendiente por más de {{ \App\Models\Presupuesto::DIAS_SALDO_ANTIGUO }} días</option>
+                </select>
+            </div>
+        @endif
+        <div>
+            <label for="desde" class="form-label">Emitidos desde</label>
+            <input type="date" id="desde" name="desde" value="{{ old('desde', $desde) }}" class="form-control">
+        </div>
+        <div>
+            <label for="hasta" class="form-label">Emitidos hasta</label>
+            <input type="date" id="hasta" name="hasta" value="{{ old('hasta', $hasta) }}" class="form-control">
+        </div>
         <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+        @if ($estado || $saldo || $desde || $hasta || $buscar !== '')
+            <a href="{{ route('presupuestos.index') }}" class="btn btn-outline-secondary">Limpiar</a>
+        @endif
+        @foreach (['estado', 'saldo', 'desde', 'hasta'] as $campo)
+            @error($campo) <div class="w-100 text-danger small">{{ $message }}</div> @enderror
+        @endforeach
     </form>
 
     <div class="panel tabla-contenedor">
@@ -40,7 +65,7 @@
                 <tr>
                     <td class="mono">{{ $presupuesto->id }}</td>
                     <td class="mono">{{ $presupuesto->created_at->format('d/m/Y') }}</td>
-                    <td>{{ $presupuesto->paciente->nombre }}</td>
+                    <td>{{ $presupuesto->paciente->nombre }}<br><span class="mono small text-body-secondary">{{ $presupuesto->paciente->rut }}</span></td>
                     <td>{{ $presupuesto->doctor->nombre }}</td>
                     <td>@include('presupuestos.estado', ['estado' => $presupuesto->estado])</td>
                     <td class="text-end mono">@pesos($presupuesto->total_calculado)</td>
@@ -56,7 +81,7 @@
                     <td class="text-end"><a href="{{ route('presupuestos.show', $presupuesto) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i> Ver</a></td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="text-body-secondary">No hay presupuestos.</td></tr>
+                <tr><td colspan="{{ $verPagos ? 8 : 7 }}" class="text-body-secondary">{{ $buscar !== '' ? 'No hay presupuestos que coincidan con la búsqueda.' : 'No hay presupuestos.' }}</td></tr>
             @endforelse
             </tbody>
         </table>

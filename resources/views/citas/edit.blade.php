@@ -13,7 +13,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('citas.update', $cita) }}" class="panel" style="max-width: 640px;">
+    <form method="POST" action="{{ route('citas.update', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="panel" style="max-width: 640px;">
         @csrf
         @method('PUT')
 
@@ -67,6 +67,6 @@
         </div>
 
         <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat"></i> Reagendar</button>
-        <a href="{{ route('citas.index', ['fecha' => $cita->hora_inicio->toDateString()]) }}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
+        <a href="{{ $volverAgenda }}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
     </form>
 @endsection

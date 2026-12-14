@@ -8,11 +8,13 @@ use App\Http\Controllers\BloqueoController;
 use App\Http\Controllers\BoxController;
 use App\Http\Controllers\CitaController;
 use App\Http\Controllers\ConvenioController;
+use App\Http\Controllers\CupoLiberadoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\ExportacionFichaController;
 use App\Http\Controllers\FichaController;
 use App\Http\Controllers\HorarioController;
+use App\Http\Controllers\ListaEsperaController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PacienteController;
@@ -24,9 +26,11 @@ use App\Http\Controllers\RadiografiaController;
 use App\Http\Controllers\RecordatorioCitaController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\RolController;
+use App\Http\Controllers\SeguimientoPacienteController;
 use App\Http\Controllers\SucursalController;
 use App\Http\Controllers\TratamientoController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Controllers\VistaReporteController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 
@@ -47,6 +51,7 @@ Route::middleware(['auth', 'rol'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', InicioController::class)->name('inicio');
     Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones.index');
+    Route::post('/notificaciones/marcar-leidas', [NotificacionController::class, 'marcarLeidas'])->name('notificaciones.marcar-leidas');
     Route::post('/notificaciones/{registro}/abrir', [NotificacionController::class, 'abrir'])
         ->whereNumber('registro')->name('notificaciones.abrir');
 
@@ -66,6 +71,14 @@ Route::middleware(['auth', 'rol'])->group(function () {
     Route::post('/citas/{cita}/recordatorio', [RecordatorioCitaController::class, 'enviar'])->name('citas.recordatorio.enviar');
 
     Route::resource('pacientes', PacienteController::class)->except('destroy');
+    Route::middleware('permiso:agenda.todas')->group(function () {
+        Route::resource('lista-espera', ListaEsperaController::class)->except('show')
+            ->parameters(['lista-espera' => 'solicitud'])->where(['solicitud' => '[0-9]+']);
+        Route::get('/agenda/cupos/{cupo}', [CupoLiberadoController::class, 'show'])->whereNumber('cupo')->name('cupos-liberados.show');
+        Route::post('/agenda/cupos/{cupo}', [CupoLiberadoController::class, 'update'])->whereNumber('cupo')->name('cupos-liberados.update');
+        Route::get('/reportes/seguimiento', [SeguimientoPacienteController::class, 'index'])->name('seguimiento.index');
+        Route::post('/reportes/seguimiento/{paciente}', [SeguimientoPacienteController::class, 'update'])->name('seguimiento.update');
+    });
 
     Route::middleware('permiso:fichas.gestionar')->group(function () {
         Route::get('/pacientes/{paciente}/ficha', [FichaController::class, 'show'])->name('fichas.show');
@@ -135,6 +148,11 @@ Route::middleware(['auth', 'rol'])->group(function () {
 
     Route::get('/dashboard', DashboardController::class)->middleware('permiso:dashboard.ver')->name('dashboard');
     Route::get('/reportes', [ReporteController::class, 'index'])->middleware('permiso:reportes.ver')->name('reportes.index');
+    Route::middleware('permiso:reportes.ver')->group(function () {
+        Route::post('/reportes/vistas', [VistaReporteController::class, 'store'])->name('reportes.vistas.store');
+        Route::get('/reportes/vistas/{vista}', [VistaReporteController::class, 'show'])->whereNumber('vista')->name('reportes.vistas.show');
+        Route::delete('/reportes/vistas/{vista}', [VistaReporteController::class, 'destroy'])->whereNumber('vista')->name('reportes.vistas.destroy');
+    });
     Route::get('/auditoria', [AuditoriaController::class, 'index'])->middleware('permiso:auditoria.ver')->name('auditoria.index');
 
     Route::middleware('rol:Administrador')->group(function () {

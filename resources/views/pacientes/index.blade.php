@@ -5,7 +5,12 @@
 @section('contenido')
     <div class="titulo-pagina">
         <h1>Pacientes</h1>
-        <a href="{{ route('pacientes.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo paciente</a>
+        <div class="d-flex flex-wrap gap-2">
+            @if (auth()->user()->veTodaLaAgenda())
+                <a href="{{ route('seguimiento.index') }}" class="btn btn-outline-primary">Seguimiento</a>
+            @endif
+            <a href="{{ route('pacientes.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo paciente</a>
+        </div>
     </div>
 
     <form method="GET" class="panel mb-3 d-flex gap-2">

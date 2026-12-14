@@ -10,7 +10,6 @@
             <h1>{{ $paciente->nombre }}</h1>
             <small class="text-body-secondary mono">{{ $paciente->rut }}</small>
             @unless ($paciente->activo) <span class="badge text-bg-secondary ms-2">Inactivo</span> @endunless
-            @php($inasistencias = $paciente->citas->where('estado', 'no_asistio')->count())
             @if ($inasistencias >= 2)
                 <span class="badge bg-warning-subtle text-warning-emphasis ms-2"><i class="bi bi-person-x"></i> {{ $inasistencias }} inasistencias</span>
             @endif
@@ -25,10 +24,29 @@
             @endif
             @if ($paciente->activo)
                 <a href="{{ route('citas.index', ['rut' => $paciente->rut]) }}#form-cita" class="btn btn-outline-primary"><i class="bi bi-calendar-plus"></i> Agendar cita</a>
+                @if ($usuario->veTodaLaAgenda())
+                    <a href="{{ route('lista-espera.create', ['paciente_id' => $paciente->id]) }}" class="btn btn-outline-primary">Agregar a lista de espera</a>
+                @endif
             @endif
             <a href="{{ route('pacientes.edit', $paciente) }}" class="btn btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
         </div>
     </div>
+
+    <section class="panel d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" aria-labelledby="paciente-proxima">
+        <div>
+            <h2 id="paciente-proxima" class="panel-titulo mb-1"><i class="bi bi-calendar-event"></i> Próxima cita</h2>
+            @if ($proximaCita)
+                <span class="mono">{{ $proximaCita->hora_inicio->format('d/m/Y H:i') }}</span>
+                <span class="text-body-secondary">· {{ $proximaCita->doctor->nombre }} · {{ $proximaCita->box->nombre }}</span>
+                @include('partials.estado-cita', ['estado' => $proximaCita->estado])
+            @else
+                <p class="text-body-secondary mb-0">Sin próximas citas.</p>
+            @endif
+        </div>
+        @if ($proximaCita)
+            <a href="{{ route('citas.show', $proximaCita) }}" class="btn btn-sm btn-outline-primary">Ver próxima cita</a>
+        @endif
+    </section>
 
     <div class="row g-3">
         <div class="col-lg-6">
@@ -68,10 +86,38 @@
         <div class="col-lg-7 historial-con-detalle historial-citas-paciente" data-historial-detalle>
             <div id="historial-citas" class="panel tabla-contenedor" data-lista-detalle>
                 <h2><i class="bi bi-clock-history"></i> Historial de citas</h2>
+                <form method="GET" action="{{ route('pacientes.show', $paciente) }}#historial-citas" class="row g-2 align-items-end mb-3">
+                    <div class="col-12 col-sm">
+                        <label for="historial-estado" class="form-label">Estado</label>
+                        <select name="estado" id="historial-estado" class="form-select form-select-sm">
+                            <option value="">Todos</option>
+                            @foreach (\App\Models\Cita::ETIQUETAS as $estado => $etiqueta)
+                                <option value="{{ $estado }}" @selected(($filtros['estado'] ?? null) === $estado)>{{ $etiqueta }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-6 col-sm">
+                        <label for="historial-desde" class="form-label">Desde</label>
+                        <input type="date" id="historial-desde" name="desde" value="{{ old('desde', $filtros['desde'] ?? '') }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6 col-sm">
+                        <label for="historial-hasta" class="form-label">Hasta</label>
+                        <input type="date" id="historial-hasta" name="hasta" value="{{ old('hasta', $filtros['hasta'] ?? '') }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Filtrar</button>
+                        @if (array_filter($filtros))
+                            <a href="{{ route('pacientes.show', $paciente) }}#historial-citas" class="btn btn-sm btn-outline-secondary">Limpiar</a>
+                        @endif
+                    </div>
+                    @foreach (['estado', 'desde', 'hasta'] as $campo)
+                        @error($campo) <div class="col-12 text-danger small">{{ $message }}</div> @enderror
+                    @endforeach
+                </form>
                 <table class="table table-sm align-middle mb-0">
                     <thead><tr><th>Fecha</th><th>Doctor</th><th>Box</th><th>Estado</th></tr></thead>
                     <tbody>
-                    @forelse ($paciente->citas as $cita)
+                    @forelse ($historial as $cita)
                         <tr @can('ver', $cita) data-detalle-fila @endcan>
                             <td class="mono">
                                 @can('ver', $cita)
@@ -87,10 +133,13 @@
                             <td>@include('partials.estado-cita', ['estado' => $cita->estado])</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="text-body-secondary">Sin citas registradas.</td></tr>
+                        <tr><td colspan="4" class="text-body-secondary">{{ array_filter($filtros) ? 'No hay citas que coincidan con los filtros.' : 'Sin citas registradas.' }}</td></tr>
                     @endforelse
                     </tbody>
                 </table>
+                @if ($historial->hasPages())
+                    <div class="mt-3">{{ $historial->links() }}</div>
+                @endif
             </div>
             @include('partials.panel-detalle', ['panelId' => 'panel-cita', 'panelTitulo' => 'Detalle de cita'])
         </div>

@@ -18,6 +18,12 @@
         $tratamientos = $datos['tratamientos'];
         $maxTratamiento = max(array_column($tratamientos, 'cantidad') ?: [1]);
         $demanda = $datos['demanda'];
+        $usuario = auth()->user();
+        $verReportes = $usuario->puede('reportes.ver');
+        $verCitas = $verReportes && $usuario->veTodaLaAgenda();
+        $verSaldos = $usuario->puede('pagos.registrar');
+        $verPresupuestos = $usuario->puede('presupuestos.ver', 'presupuestos.gestionar', 'pagos.registrar');
+        $periodo = ['desde' => $mes->copy()->startOfMonth()->toDateString(), 'hasta' => $mes->copy()->endOfMonth()->toDateString()];
         $abreviar = function (float $monto): string {
             if ($monto >= 1000000) {
                 return '$'.number_format($monto / 1000000, 1, ',', '.').'M';
@@ -52,6 +58,9 @@
                     <div class="indicador-etiqueta">Citas del mes</div>
                     <div class="indicador-valor mono">{{ $totalCitas }}</div>
                     <div class="small text-body-secondary">{{ $estados['atendida'] ?? 0 }} atendidas</div>
+                    @if ($verCitas)
+                        <a class="small" href="{{ route('reportes.index', ['tipo' => 'citas'] + $periodo) }}">Ver citas del mes</a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -69,6 +78,9 @@
                             </span>
                         @endif
                     </div>
+                    @if ($verReportes)
+                        <a class="small" href="{{ route('reportes.index', ['tipo' => 'ventas', 'solo_vigentes' => 1] + $periodo) }}">Ver pagos del mes</a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -79,6 +91,12 @@
                     <div class="indicador-etiqueta">Saldo por cobrar</div>
                     <div class="indicador-valor mono">@pesos($datos['caja']['porCobrar'])</div>
                     <div class="small text-body-secondary">Presupuestos aceptados con saldo</div>
+                    @if ($verSaldos)
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="small" href="{{ route('presupuestos.index', ['saldo' => 'pendiente']) }}">Ver todos los saldos</a>
+                            <a class="small" href="{{ route('presupuestos.index', ['saldo' => 'pendiente'] + $periodo) }}">Emitidos en el mes</a>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -95,7 +113,13 @@
                         <span class="visually-hidden">{{ number_format($mesIngreso['total'], 0, ',', '.') }} pesos</span>
                         <span class="tendencia-barra" aria-hidden="true"></span>
                     </div>
-                    <span class="tendencia-etiqueta">{{ $mesIngreso['etiqueta'] }}@if ($loop->last)<span class="visually-hidden">, mes seleccionado</span>@endif</span>
+                    @if ($verReportes)
+                        <a class="tendencia-etiqueta tendencia-enlace stretched-link" href="{{ route('reportes.index', ['tipo' => 'ventas', 'solo_vigentes' => 1, 'desde' => $mesIngreso['desde'], 'hasta' => $mesIngreso['hasta']]) }}">
+                            <span class="visually-hidden">Ver pagos de </span>{{ $mesIngreso['etiqueta'] }}
+                        </a>
+                    @else
+                        <span class="tendencia-etiqueta">{{ $mesIngreso['etiqueta'] }}</span>
+                    @endif
                 </li>
             @endforeach
         </ol>
@@ -112,7 +136,12 @@
                     @forelse ($estadosGrafico as $estado => $cantidad)
                         <div class="mb-2">
                             <div class="d-flex justify-content-between small">
-                                <span>{{ \App\Models\Cita::ETIQUETAS[$estado] ?? ucfirst($estado) }}</span><span class="mono">{{ $cantidad }}</span>
+                                @if ($verCitas && $cantidad > 0)
+                                    <a href="{{ route('reportes.index', ['tipo' => 'citas', 'estado_cita' => $estado] + $periodo) }}">{{ \App\Models\Cita::ETIQUETAS[$estado] }}</a>
+                                @else
+                                    <span>{{ \App\Models\Cita::ETIQUETAS[$estado] ?? ucfirst($estado) }}</span>
+                                @endif
+                                <span class="mono">{{ $cantidad }}</span>
                             </div>
                             <div @class(['barra', 'barra-aviso' => $estado === 'no_asistio', 'barra-critica' => $estado === 'cancelada']) role="img" aria-label="{{ \App\Models\Cita::ETIQUETAS[$estado] ?? ucfirst($estado) }}: {{ $cantidad }} citas">
                                 <div style="width: {{ round($cantidad / $totalCitas * 100) }}%;"></div>
@@ -125,7 +154,12 @@
             </div>
             <div class="col-lg-6">
                 <div class="panel h-100">
-                    <h3 class="panel-titulo"><i class="bi bi-door-open"></i> Ocupación por box (mes)</h3>
+                    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+                        <h3 class="panel-titulo mb-0"><i class="bi bi-door-open"></i> Ocupación por box (mes)</h3>
+                        @if ($verReportes)
+                            <a class="small" href="{{ route('reportes.index', ['tipo' => 'box'] + $periodo) }}">Ver reporte por box</a>
+                        @endif
+                    </div>
                     <p class="small text-body-secondary"><strong class="mono">{{ $datos['sillones']['ocupadosAhora'] }} / {{ $datos['sillones']['activos'] }}</strong> sillones ocupados ahora · Ocupación de hoy {{ $datos['sillones']['ocupacionDia'] }} %</p>
                     @forelse ($datos['ocupacionBox'] as $fila)
                         <div class="mb-2">
@@ -184,20 +218,29 @@
         <div class="row g-3">
             <div class="col-12">
                 <div class="panel h-100">
-                    <h2 class="panel-titulo"><i class="bi bi-exclamation-diamond"></i> Saldos pendientes más antiguos</h2>
+                    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+                        <h2 class="panel-titulo mb-0"><i class="bi bi-exclamation-diamond"></i> Saldos pendientes más antiguos</h2>
+                        @if ($verSaldos)
+                            <a class="small" href="{{ route('presupuestos.index', ['saldo' => 'antiguo']) }}">Ver saldos antiguos</a>
+                        @endif
+                    </div>
                     @if ($datos['saldosAntiguos']['cantidad'] > 0)
-                        <p class="small text-body-secondary">{{ $datos['saldosAntiguos']['cantidad'] }} presupuestos con saldo de más de {{ \App\Services\DashboardService::DIAS_SALDO_ANTIGUO }} días · @pesos($datos['saldosAntiguos']['monto']) por cobrar</p>
+                        <p class="small text-body-secondary">{{ $datos['saldosAntiguos']['cantidad'] }} presupuestos con saldo de más de {{ \App\Models\Presupuesto::DIAS_SALDO_ANTIGUO }} días · @pesos($datos['saldosAntiguos']['monto']) por cobrar</p>
                     @endif
                     @forelse ($datos['saldosAntiguos']['lista'] as $fila)
                         <div class="fila-lista">
                             <span>
-                                <a href="{{ route('presupuestos.show', $fila['id']) }}">{{ $fila['paciente'] }}</a>
+                                @if ($verPresupuestos)
+                                    <a href="{{ route('presupuestos.show', $fila['id']) }}">{{ $fila['paciente'] }}</a>
+                                @else
+                                    {{ $fila['paciente'] }}
+                                @endif
                                 <span class="small text-body-secondary">· hace {{ $fila['dias'] }} días</span>
                             </span>
                             <span class="mono fw-bold">@pesos($fila['saldo'])</span>
                         </div>
                     @empty
-                        <p class="text-body-secondary mb-0">No hay saldos de más de {{ \App\Services\DashboardService::DIAS_SALDO_ANTIGUO }} días.</p>
+                        <p class="text-body-secondary mb-0">No hay saldos de más de {{ \App\Models\Presupuesto::DIAS_SALDO_ANTIGUO }} días.</p>
                     @endforelse
                 </div>
             </div>

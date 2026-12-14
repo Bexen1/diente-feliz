@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AgendaFiltroRequest;
 use App\Models\Cita;
 use App\Models\RecordatorioCita;
 use App\Services\CitaService;
@@ -12,12 +13,12 @@ use Illuminate\Support\Facades\Gate;
 
 class RecordatorioCitaController extends Controller
 {
-    public function enviar(Cita $cita, RecordatorioCitaService $recordatorios)
+    public function enviar(Request $request, Cita $cita, RecordatorioCitaService $recordatorios)
     {
         Gate::authorize('modificar', $cita);
         $registro = $recordatorios->enviar($cita, reintentar: true);
 
-        return redirect()->route('citas.show', $cita)->with(
+        return redirect()->route('citas.show', ['cita' => $cita, 'agenda' => AgendaFiltroRequest::contextoPara($request)])->with(
             $registro?->estado === 'enviado' ? 'exito' : 'error',
             match ($registro?->estado) {
                 'enviado' => 'El proveedor aceptó el recordatorio.',

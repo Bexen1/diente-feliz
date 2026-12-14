@@ -9,6 +9,16 @@ use Illuminate\Support\Collection;
 
 class AlertaService
 {
+    public function proximaCita(Usuario $usuario): ?Cita
+    {
+        return Cita::visiblesPara($usuario)
+            ->with(['paciente', 'doctor.usuario'])
+            ->whereIn('estado', Cita::ESTADOS_VIGENTES)
+            ->where('hora_inicio', '>=', now())
+            ->orderBy('hora_inicio')->orderBy('id')
+            ->first();
+    }
+
     public function paraUsuario(Usuario $usuario): array
     {
         $alertas = [

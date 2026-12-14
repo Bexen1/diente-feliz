@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
-    public const DIAS_SALDO_ANTIGUO = 30;
-
     public function indicadores(Carbon $mes): array
     {
         $desde = $mes->copy()->startOfMonth();
@@ -105,7 +103,7 @@ class DashboardService
 
     private function caja(Carbon $desde, Carbon $hasta): array
     {
-        $porCobrar = Presupuesto::where('estado', 'aceptado')
+        $porCobrar = Presupuesto::conSaldoPendiente()
             ->withSum(['pagos as pagado' => fn ($q) => $q->where('estado', 'vigente')], 'monto')
             ->get()
             ->sum(fn ($p) => (float) $p->total_calculado - (float) $p->pagado);
@@ -158,6 +156,8 @@ class DashboardService
         for ($i = 0; $i < 6; $i++) {
             $mes = $inicio->copy()->addMonths($i);
             $meses[] = [
+                'desde' => $mes->toDateString(),
+                'hasta' => $mes->copy()->endOfMonth()->toDateString(),
                 'etiqueta' => ucfirst(rtrim($mes->locale('es')->isoFormat('MMM'), '.')),
                 'total' => (float) ($totales[$mes->format('Y-m')] ?? 0),
             ];
@@ -237,8 +237,8 @@ class DashboardService
     private function saldosAntiguos(): array
     {
         $lista = Presupuesto::with('paciente')
-            ->where('estado', 'aceptado')
-            ->where('created_at', '<', now()->subDays(self::DIAS_SALDO_ANTIGUO))
+            ->conSaldoPendiente()
+            ->where('created_at', '<', now()->subDays(Presupuesto::DIAS_SALDO_ANTIGUO))
             ->withSum(['pagos as pagado' => fn ($q) => $q->where('estado', 'vigente')], 'monto')
             ->orderBy('created_at')
             ->get()
@@ -247,9 +247,7 @@ class DashboardService
                 'paciente' => $p->paciente->nombre,
                 'dias' => (int) $p->created_at->diffInDays(now()),
                 'saldo' => (float) $p->total_calculado - (float) $p->pagado,
-            ])
-            ->filter(fn ($fila) => $fila['saldo'] > 0)
-            ->values();
+            ]);
 
         return [
             'cantidad' => $lista->count(),

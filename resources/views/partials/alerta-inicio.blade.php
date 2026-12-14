@@ -1,4 +1,4 @@
-<details class="panel alerta-inicio" name="alertas-inicio">
+<details @class(['panel alerta-inicio', 'alerta-inicio-urgente' => $urgente, 'alerta-inicio-vacia' => $total === 0]) name="alertas-inicio">
     <summary class="alerta-inicio-resumen">
         <i class="bi {{ $icono }} {{ $color }}" aria-hidden="true"></i>
         <strong>{{ $titulo }} ({{ $total }})</strong>

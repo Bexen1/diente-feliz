@@ -12,6 +12,7 @@ use App\Models\Doctor;
 use App\Models\Paciente;
 use App\Models\Sucursal;
 use App\Services\CitaService;
+use App\Services\ListaEsperaService;
 use App\Services\RecordatorioCitaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class CitaController extends Controller
 {
     public function __construct(private CitaService $citas) {}
 
-    public function index(AgendaFiltroRequest $request)
+    public function index(AgendaFiltroRequest $request, ListaEsperaService $lista)
     {
         $usuario = $request->user();
         $fecha = Carbon::parse($request->validated('fecha') ?? today());
@@ -32,6 +33,7 @@ class CitaController extends Controller
         $doctorId = $soloPropia ? $usuario->doctor?->id : $request->validated('doctor_id');
         $boxId = $request->validated('box_id');
         $sucursalId = $request->validated('sucursal_id');
+        $buscar = $request->validated('buscar') ?? '';
 
         if ($vista === 'semana') {
             $desde = $fecha->copy()->startOfWeek(Carbon::MONDAY);
@@ -52,6 +54,7 @@ class CitaController extends Controller
             ->when(! $soloPropia && $doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
             ->when($boxId, fn ($q) => $q->where('box_id', $boxId))
             ->when($sucursalId, fn ($q) => $q->whereHas('box', fn ($b) => $b->where('sucursal_id', $sucursalId)))
+            ->when($buscar !== '', fn ($q) => $q->whereHas('paciente', fn ($p) => $p->coincideCon($buscar)))
             ->orderBy('hora_inicio')
             ->get();
 
@@ -61,15 +64,20 @@ class CitaController extends Controller
             ->when($doctorId || $boxId, fn ($q) => $q->queAfectan($doctorId, $boxId))
             ->orderBy('fecha_inicio')
             ->get();
+        $cuposLiberados = $soloPropia || $buscar !== '' ? collect() : $lista->cuposDisponibles($usuario, $desde, $hasta, [
+            'doctor_id' => $doctorId, 'box_id' => $boxId, 'sucursal_id' => $sucursalId,
+        ]);
 
         return view('citas.index', [
             'fecha' => $fecha,
             'vista' => $vista,
+            'buscar' => $buscar,
             'desde' => $desde,
             'hasta' => $hasta,
             'boxes' => $boxes,
             'citas' => $citas,
             'bloqueos' => $bloqueos,
+            'cuposLiberados' => $cuposLiberados,
             'doctores' => Doctor::with('usuario')->where('activo', true)->get()->sortBy('nombre'),
             'sucursales' => Sucursal::orderBy('nombre')->get(),
             'todosLosBox' => Box::where('activo', true)
@@ -94,15 +102,18 @@ class CitaController extends Controller
             ->with('exito', 'Cita agendada para '.$cita->paciente->nombre.' a las '.$cita->hora_inicio->format('H:i').'.');
     }
 
-    public function edit(Cita $cita)
+    public function edit(Request $request, Cita $cita)
     {
         Gate::authorize('modificar', $cita);
+        $contextoAgenda = AgendaFiltroRequest::contextoPara($request);
 
         return view('citas.edit', [
             'cita' => $cita->load(['paciente', 'doctor.usuario']),
             'doctores' => Doctor::with('usuario')->where('activo', true)->get()->sortBy('nombre'),
             'boxes' => Box::where('activo', true)->orderBy('nombre')->get(),
             'franjas' => $this->franjas(),
+            'contextoAgenda' => $contextoAgenda,
+            'volverAgenda' => $this->urlAgenda($cita, $contextoAgenda),
         ]);
     }
 
@@ -137,7 +148,9 @@ class CitaController extends Controller
             }
         }
 
-        $datos = compact('cita', 'enPanel', 'atencionesDelDia', 'variasCitasAtendidas', 'recordatorio', 'puedeEnviar');
+        $contextoAgenda = AgendaFiltroRequest::contextoPara($request);
+        $volverAgenda = $this->urlAgenda($cita, $contextoAgenda);
+        $datos = compact('cita', 'enPanel', 'atencionesDelDia', 'variasCitasAtendidas', 'recordatorio', 'puedeEnviar', 'contextoAgenda', 'volverAgenda');
 
         if ($enPanel) {
             return response()->view('citas.detalle', $datos)->header('Cache-Control', 'private, no-store');
@@ -153,7 +166,7 @@ class CitaController extends Controller
 
         $cita = $this->citas->reagendar($cita, $request->datos());
 
-        return redirect()->route('citas.index', ['fecha' => $cita->hora_inicio->toDateString()])
+        return redirect()->to($this->urlAgenda($cita, AgendaFiltroRequest::contextoPara($request)))
             ->with('exito', 'Cita reagendada.');
     }
 
@@ -161,14 +174,15 @@ class CitaController extends Controller
     {
         $this->citas->cambiarEstado($cita, $request->validated('estado'), $request->validated('motivo'));
 
-        return redirect()->route('citas.index', ['fecha' => $cita->hora_inicio->toDateString()])
+        return redirect()->to($this->urlAgenda($cita, AgendaFiltroRequest::contextoPara($request)))
             ->with('exito', 'Cita marcada como '.$request->validated('estado').'.');
     }
 
-    public function confirmarCancelacion(Cita $cita)
+    public function confirmarCancelacion(Request $request, Cita $cita)
     {
         Gate::authorize('modificar', $cita);
         $cita->load(['paciente', 'doctor.usuario', 'box']);
+        $contextoAgenda = AgendaFiltroRequest::contextoPara($request);
 
         return view('confirmar', [
             'titulo' => 'Cancelar cita',
@@ -179,12 +193,17 @@ class CitaController extends Controller
                 'Dentista' => $cita->doctor->nombre,
                 'Box' => $cita->box->nombre,
             ],
-            'accion' => route('citas.estado', $cita),
+            'accion' => route('citas.estado', ['cita' => $cita, 'agenda' => $contextoAgenda]),
             'metodo' => 'PATCH',
             'ocultos' => ['estado' => 'cancelada'],
             'boton' => 'Sí, cancelar la cita',
-            'volver' => route('citas.index', ['fecha' => $cita->hora_inicio->toDateString()]),
+            'volver' => $this->urlAgenda($cita, $contextoAgenda),
         ]);
+    }
+
+    private function urlAgenda(Cita $cita, array $contextoAgenda): string
+    {
+        return route('citas.index', $contextoAgenda + ['fecha' => $cita->hora_inicio->toDateString()]);
     }
 
     private function franjas(): array

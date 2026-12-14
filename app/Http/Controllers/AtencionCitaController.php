@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AgendaFiltroRequest;
 use App\Models\Cita;
+use App\Models\DetallePresupuesto;
 use App\Models\FichaClinica;
 use App\Services\AuditoriaService;
 use App\Services\CitaService;
 use App\Services\OdontogramaService;
+use App\Services\PlanTratamientoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class AtencionCitaController extends Controller
 {
-    public function create(Cita $cita)
+    public function create(Request $request, Cita $cita)
     {
         Gate::authorize('registrarAtencion', $cita);
         abort_unless($this->puedeCerrar($cita), 403);
@@ -24,17 +27,25 @@ class AtencionCitaController extends Controller
         $ficha = $cita->paciente->ficha()->firstOrFail();
         $existentes = $this->atencionesDisponibles($ficha, $cita)->orderBy('id')->get();
 
-        return response()->view('citas.registrar-atencion', compact('cita', 'existentes'))
+        $contextoAgenda = AgendaFiltroRequest::contextoPara($request);
+        $pendientes = Gate::allows('registrarPlan', $cita->paciente)
+            ? $this->detallesDelPaciente($cita)
+                ->whereHas('presupuesto', fn ($q) => $q->whereIn('estado', PlanTratamientoService::ESTADOS_CON_PLAN))
+                ->whereColumn('cantidad_realizada', '<', 'cantidad')->with('tratamiento')->orderBy('presupuesto_id')->orderBy('id')->get()
+            : collect();
+
+        return response()->view('citas.registrar-atencion', compact('cita', 'existentes', 'contextoAgenda', 'pendientes'))
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(Request $request, Cita $cita, CitaService $agenda, OdontogramaService $odontograma)
+    public function store(Request $request, Cita $cita, CitaService $agenda, OdontogramaService $odontograma, PlanTratamientoService $plan)
     {
         Gate::authorize('registrarAtencion', $cita);
         $datos = $request->validate([
             'evolucion_id' => ['nullable', 'integer', 'prohibits:diagnostico,tratamiento_realizado,hallazgos'],
             'diagnostico' => ['required_without:evolucion_id', 'nullable', 'string', 'max:2000'],
             'tratamiento_realizado' => ['nullable', 'string', 'max:2000'],
+            'detalle_presupuesto_id' => ['nullable', 'integer', 'min:1'],
             'hallazgos' => ['nullable', 'array', 'max:52'],
             'hallazgos.*' => ['array:pieza,estado,caras'],
             'hallazgos.*.pieza' => ['required_with:hallazgos.*.estado,hallazgos.*.caras', 'nullable', 'integer', 'distinct', Rule::in(OdontogramaService::piezas())],
@@ -43,7 +54,7 @@ class AtencionCitaController extends Controller
             'hallazgos.*.caras.*' => [Rule::in(OdontogramaService::CARAS)],
         ]);
 
-        $atencion = DB::transaction(function () use ($cita, $datos, $agenda, $odontograma) {
+        $atencion = DB::transaction(function () use ($cita, $datos, $agenda, $odontograma, $plan, $request) {
             $cita = Cita::lockForUpdate()->findOrFail($cita->id);
             Gate::authorize('registrarAtencion', $cita);
             if (! $this->puedeCerrar($cita)) {
@@ -69,6 +80,15 @@ class AtencionCitaController extends Controller
                 AuditoriaService::creado($atencion);
             }
 
+            if (isset($datos['detalle_presupuesto_id'])) {
+                Gate::authorize('registrarPlan', $cita->paciente);
+                $detalle = $this->detallesDelPaciente($cita)->find($datos['detalle_presupuesto_id']);
+                if (! $detalle) {
+                    throw ValidationException::withMessages(['detalle_presupuesto_id' => 'Seleccione un tratamiento del plan de este paciente.']);
+                }
+                $plan->registrarRealizado($detalle, $request->user(), $atencion);
+            }
+
             foreach ($datos['hallazgos'] ?? [] as $hallazgo) {
                 if (isset($hallazgo['pieza'])) {
                     $odontograma->registrarHallazgo($ficha, (int) $hallazgo['pieza'], $hallazgo['estado'], $hallazgo['caras'] ?? [], $cita);
@@ -81,7 +101,13 @@ class AtencionCitaController extends Controller
             return $atencion;
         });
 
-        return redirect()->route('atenciones.show', $atencion)->with('exito', 'Atención vinculada a la cita.');
+        return redirect()->route('atenciones.show', ['evolucion' => $atencion, 'agenda' => AgendaFiltroRequest::contextoPara($request)])
+            ->with('exito', 'Atención vinculada a la cita.');
+    }
+
+    private function detallesDelPaciente(Cita $cita)
+    {
+        return DetallePresupuesto::whereHas('presupuesto', fn ($q) => $q->where('paciente_id', $cita->paciente_id));
     }
 
     private function atencionesDisponibles(FichaClinica $ficha, Cita $cita)

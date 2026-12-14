@@ -11,9 +11,9 @@ class Usuario extends Authenticatable
     protected $table = 'usuarios';
 
     public const TEMAS = [
-        'auto' => ['Tema automático', 'bi-circle-half', 'oscuro'],
-        'oscuro' => ['Tema oscuro', 'bi-moon-stars', 'claro'],
-        'claro' => ['Tema claro', 'bi-sun', 'auto'],
+        'auto' => 'Según el sistema',
+        'claro' => 'Claro',
+        'oscuro' => 'Oscuro',
     ];
 
     protected $fillable = ['nombre', 'email', 'password', 'rol_id', 'activo', 'debe_cambiar_password', 'tema', 'sucursal_clinica_id'];

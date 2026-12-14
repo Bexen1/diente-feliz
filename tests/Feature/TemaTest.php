@@ -21,7 +21,10 @@ class TemaTest extends TestCase
     {
         $this->actingAs($this->usuario())->get('/')
             ->assertSee('<html lang="es">', false)
-            ->assertSee('name="tema" value="oscuro"', false);
+            ->assertSee('name="tema" value="oscuro"', false)
+            ->assertSee('boton-tema-en-claro')
+            ->assertSee('name="tema" value="claro"', false)
+            ->assertSee('boton-tema-en-oscuro');
     }
 
     public function test_el_usuario_elige_tema_oscuro_y_se_recuerda(): void
@@ -34,7 +37,8 @@ class TemaTest extends TestCase
         $this->assertSame('oscuro', $usuario->fresh()->tema);
         $this->actingAs($usuario->fresh())->get('/')
             ->assertSee('<html lang="es" class="oscuro">', false)
-            ->assertSee('name="tema" value="claro"', false);
+            ->assertSee('name="tema" value="claro"', false)
+            ->assertDontSee('name="tema" value="oscuro"', false);
     }
 
     public function test_el_tema_claro_ignora_el_modo_del_sistema(): void
@@ -44,7 +48,23 @@ class TemaTest extends TestCase
 
         $this->actingAs($usuario)->get('/')
             ->assertSee('<html lang="es" class="claro">', false)
-            ->assertSee('name="tema" value="auto"', false);
+            ->assertSee('name="tema" value="oscuro"', false)
+            ->assertDontSee('name="tema" value="auto"', false);
+    }
+
+    public function test_se_puede_volver_al_tema_automatico_desde_el_perfil(): void
+    {
+        $usuario = $this->usuario();
+        $usuario->update(['tema' => 'oscuro']);
+
+        $this->actingAs($usuario)->get('/perfil')
+            ->assertSee('Según el sistema')
+            ->assertSee('<option value="oscuro" selected>', false);
+
+        $this->from('/perfil')->put('/perfil/tema', ['tema' => 'auto'])
+            ->assertRedirect('/perfil');
+
+        $this->assertSame('auto', $usuario->fresh()->tema);
     }
 
     public function test_rechaza_un_tema_invalido(): void

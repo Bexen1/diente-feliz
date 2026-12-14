@@ -7,7 +7,7 @@
     @endif
     @if (in_array($cita->estado, ['agendada', 'reagendada', 'confirmada']))
         @include('citas.boton-estado', ['estado' => 'atendida', 'texto' => 'Atendida', 'clase' => 'btn-outline-success', 'icono' => 'bi-check2-circle'])
-        <a href="{{ route('citas.edit', $cita) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Reagendar</a>
-        <a href="{{ route('citas.cancelar', $cita) }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancelar</a>
+        <a href="{{ route('citas.edit', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Reagendar</a>
+        <a href="{{ route('citas.cancelar', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancelar</a>
     @endif
 @endcan

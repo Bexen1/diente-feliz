@@ -52,6 +52,42 @@ class DashboardTest extends TestCase
         $this->assertNull($tendencia['variacion']);
     }
 
+    public function test_dashboard_enlaza_reportes_y_saldos_del_mes_seleccionado(): void
+    {
+        $admin = Usuario::where('email', 'admin@dientefeliz.test')->sole();
+        $periodo = ['desde' => '2026-10-01', 'hasta' => '2026-10-31'];
+        $pagos = route('reportes.index', ['tipo' => 'ventas', 'solo_vigentes' => 1] + $periodo);
+        $citas = route('reportes.index', ['tipo' => 'citas'] + $periodo);
+        $saldos = route('presupuestos.index', ['saldo' => 'pendiente'] + $periodo);
+        $vigente = Pago::where('estado', 'vigente')->whereBetween('fecha', array_values($periodo))->firstOrFail();
+        $anulado = $vigente->replicate()->fill(['estado' => 'anulado', 'monto' => 12345]);
+        $anulado->save();
+        $pendiente = $vigente->presupuesto->replicate()->fill(['estado' => 'aceptado', 'total_calculado' => 50000]);
+        $pendiente->created_at = '2026-10-31 14:00:00';
+        $pendiente->save();
+
+        $this->actingAs($admin)->get('/dashboard?mes=2026-10')
+            ->assertOk()->assertSee($pagos)->assertSee($citas)->assertSee($saldos);
+        $this->get($pagos)->assertOk()->assertViewHas('reporte', fn (array $reporte) => count($reporte['filas']) > 0
+            && collect($reporte['filas'])->every(fn (array $fila) => $fila[7] === 'Vigente'));
+        $this->get($saldos)->assertOk()->assertViewHas('presupuestos', fn ($presupuestos) => $presupuestos->contains($pendiente)
+            && $presupuestos->every(fn (Presupuesto $p) => $p->created_at->format('Y-m') === '2026-10'
+                && $p->estado === 'aceptado' && $p->saldoPendiente() > 0));
+    }
+
+    public function test_reporte_de_citas_filtra_por_estado_y_periodo(): void
+    {
+        $admin = Usuario::where('email', 'admin@dientefeliz.test')->sole();
+        $cita = Cita::findOrFail(1);
+        $fecha = $cita->hora_inicio->toDateString();
+
+        $this->actingAs($admin)->get(route('reportes.index', [
+            'tipo' => 'citas', 'estado_cita' => $cita->estado, 'desde' => $fecha, 'hasta' => $fecha,
+        ]))->assertOk()->assertViewHas('reporte', fn (array $reporte) => count($reporte['filas']) > 0
+            && collect($reporte['filas'])->every(fn (array $fila) => str_starts_with($fila[0], $cita->hora_inicio->format('d/m/Y'))
+                && $fila[5] === $cita->etiqueta_estado));
+    }
+
     public function test_mes_en_curso_se_compara_con_el_mismo_periodo_del_mes_anterior(): void
     {
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00'));

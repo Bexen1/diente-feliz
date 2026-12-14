@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Cita;
 use App\Models\Usuario;
 use App\Services\DashboardService;
 use Carbon\Carbon;
@@ -74,5 +75,22 @@ class AdministracionTest extends TestCase
             ->assertOk()
             ->assertSee('Presupuestos aceptados con saldo pendiente')
             ->assertSee('María Contreras');
+    }
+
+    public function test_inicio_destaca_la_proxima_cita_visible_y_relega_los_grupos_vacios(): void
+    {
+        $primera = Cita::findOrFail(1);
+        $citaDeMatias = Cita::findOrFail(2);
+        $primera->update(['estado' => 'cancelada']);
+
+        $this->actingAs($this->usuario('valentina'))->get('/')
+            ->assertOk()
+            ->assertViewHas('proximaCita', fn (Cita $cita) => $cita->is($citaDeMatias))
+            ->assertSeeInOrder(['Próxima cita', 'Presupuestos aceptados con saldo pendiente', 'Citas de hoy (0)']);
+
+        $this->actingAs($this->usuario('camila'))->get('/')
+            ->assertOk()
+            ->assertViewHas('proximaCita', fn (Cita $cita) => $cita->id === 3)
+            ->assertDontSee($citaDeMatias->paciente->nombre);
     }
 }

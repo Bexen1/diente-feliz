@@ -19,6 +19,9 @@
 
         <div class="panel mb-3 row g-3">
             <div class="col-md-6">
+                @unless ($presupuesto->exists)
+                    @include('partials.filtro-selector-paciente', ['selector' => 'paciente_id'])
+                @endunless
                 <label for="paciente_id" class="form-label">Paciente</label>
                 @if ($presupuesto->exists)
                     <input type="text" id="paciente_id" class="form-control" value="{{ $presupuesto->paciente->nombre }}" disabled>
@@ -26,7 +29,8 @@
                     <select id="paciente_id" name="paciente_id" class="form-select" required>
                         <option value="">Seleccione…</option>
                         @foreach ($pacientes as $paciente)
-                            <option value="{{ $paciente->id }}" @selected(old('paciente_id', $presupuesto->paciente_id) == $paciente->id)>
+                            <option value="{{ $paciente->id }}" data-nombre-paciente="{{ $paciente->nombre }}" data-rut-paciente="{{ $paciente->rut }}"
+                                    @selected(old('paciente_id', $presupuesto->paciente_id) == $paciente->id)>
                                 {{ $paciente->nombre }} · {{ $paciente->rut }}
                                 @if ($paciente->convenio) ({{ $paciente->convenio->institucion }}, {{ rtrim(rtrim($paciente->convenio->porcentaje_descuento, '0'), '.') }} %) @endif
                             </option>

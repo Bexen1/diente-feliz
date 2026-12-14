@@ -26,7 +26,7 @@
                 <div class="border-top pt-2 mb-2">
                     <div class="text-pre-line"><strong>Diagnóstico</strong> {{ $atencion->diagnostico }}</div>
                     <div class="text-pre-line"><strong>Tratamiento realizado</strong> {{ $atencion->tratamiento_realizado ?: 'Sin registro' }}</div>
-                    <a href="{{ route('atenciones.show', $atencion) }}" class="btn btn-sm btn-outline-primary mt-2">Ver atención</a>
+                    <a href="{{ route('atenciones.show', ['evolucion' => $atencion, 'agenda' => $contextoAgenda]) }}" class="btn btn-sm btn-outline-primary mt-2">Ver atención</a>
                 </div>
             @endforeach
         @endif
@@ -34,7 +34,7 @@
 
     @can('registrarAtencion', $cita)
         @if ($cita->hora_inicio->lte(now()) && ! in_array($cita->estado, \App\Models\Cita::ESTADOS_LIBERAN_HORARIO, true) && ! $cita->atencion)
-            <a href="{{ route('citas.atencion.create', $cita) }}" class="btn btn-primary mb-2">Registrar atención</a>
+            <a href="{{ route('citas.atencion.create', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="btn btn-primary mb-2">Registrar atención</a>
         @endif
     @endcan
 
@@ -59,7 +59,7 @@
                         @endif
                     </div>
                     @if ($puedeEnviar)
-                        <form method="POST" action="{{ route('citas.recordatorio.enviar', $cita) }}" class="mt-2">
+                        <form method="POST" action="{{ route('citas.recordatorio.enviar', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="mt-2">
                             @csrf
                             <button type="submit" class="btn btn-sm btn-outline-primary">{{ $recordatorio ? 'Reintentar envío' : 'Enviar recordatorio' }}</button>
                         </form>

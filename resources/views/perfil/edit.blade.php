@@ -27,4 +27,21 @@
 
         <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
     </form>
+
+    <form method="POST" action="{{ route('perfil.tema') }}" class="panel mt-3" style="max-width: 640px;">
+        @csrf
+        @method('PUT')
+
+        <h2>Apariencia</h2>
+        <label for="tema" class="form-label">Tema</label>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <select name="tema" id="tema" class="form-select w-auto">
+                @foreach (\App\Models\Usuario::TEMAS as $valor => $etiqueta)
+                    <option value="{{ $valor }}" @selected(auth()->user()->tema === $valor)>{{ $etiqueta }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="btn btn-outline-primary">Guardar tema</button>
+        </div>
+        @error('tema') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+    </form>
 @endsection

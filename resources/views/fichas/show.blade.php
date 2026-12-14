@@ -14,7 +14,6 @@
                 · {{ $paciente->convenio?->institucion ?? 'Particular' }}</small>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <a href="#historial-ficha" class="btn btn-outline-primary"><i class="bi bi-clock-history"></i> Historial de ficha</a>
             @can('exportarFicha', $paciente)
                 <a href="{{ route('fichas.exportar.pdf', $paciente) }}" class="btn btn-primary"><i class="bi bi-file-earmark-pdf"></i> Descargar ficha completa (PDF)</a>
                 <a href="{{ route('fichas.exportar', $paciente) }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Imprimir ficha completa</a>
@@ -23,6 +22,13 @@
             <a href="{{ route('pacientes.show', $paciente) }}" class="btn btn-outline-primary"><i class="bi bi-person-vcard"></i> Datos del paciente</a>
         </div>
     </div>
+
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Secciones de la ficha clínica">
+        <a href="#seccion-odontograma" class="btn btn-sm btn-outline-primary">Odontograma</a>
+        <a href="#plan-tratamiento" class="btn btn-sm btn-outline-primary">Plan de tratamiento</a>
+        <a href="#historial-ficha" class="btn btn-sm btn-outline-primary">Historial de ficha</a>
+        <a href="#radiografias" class="btn btn-sm btn-outline-primary">Radiografías</a>
+    </nav>
 
     <div class="panel mb-3">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
@@ -36,7 +42,7 @@
         </div>
     </div>
 
-    <div class="row g-3 mb-3">
+    <div class="row g-3 mb-3 ficha-seccion" id="seccion-odontograma" tabindex="-1">
         <div class="col-xl-8">
             <div class="panel h-100">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
@@ -120,7 +126,7 @@
         </div>
     </div>
 
-    <div class="panel mb-3 tabla-contenedor">
+    <div class="panel mb-3 tabla-contenedor ficha-seccion" id="plan-tratamiento" tabindex="-1">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
             <h2 class="mb-0"><i class="bi bi-list-check"></i> Plan de tratamiento</h2>
             @include('fichas.exportar-seccion', ['seccion' => 'plan-tratamiento', 'etiqueta' => 'plan de tratamiento'])
@@ -201,7 +207,7 @@
     </div>
 
     <div class="historial-con-detalle mb-3" data-historial-detalle>
-        <div class="panel" id="historial-ficha" data-lista-detalle tabindex="-1">
+        <div class="panel ficha-seccion" id="historial-ficha" data-lista-detalle tabindex="-1">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                 <h2 class="mb-0"><i class="bi bi-journal-medical"></i> Historial de atenciones</h2>
                 @include('fichas.exportar-seccion', ['seccion' => 'atenciones', 'etiqueta' => 'historial de atenciones'])
@@ -255,7 +261,7 @@
         </div>
 
         <div class="col-xl-5">
-            <div class="panel mb-3">
+            <div class="panel mb-3 ficha-seccion" id="radiografias" tabindex="-1">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                     <h2 class="mb-0"><i class="bi bi-image"></i> Radiografías</h2>
                     @include('fichas.exportar-seccion', ['seccion' => 'radiografias', 'etiqueta' => 'radiografías'])

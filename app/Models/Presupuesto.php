@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +12,8 @@ class Presupuesto extends Model
 {
     public const ESTADOS = ['borrador', 'aceptado', 'pagado', 'anulado'];
 
+    public const DIAS_SALDO_ANTIGUO = 30;
+
     protected $table = 'presupuestos';
 
     protected $fillable = ['paciente_id', 'doctor_id', 'estado', 'total_calculado'];
@@ -17,6 +21,16 @@ class Presupuesto extends Model
     protected function casts(): array
     {
         return ['total_calculado' => 'decimal:2'];
+    }
+
+    #[Scope]
+    protected function conSaldoPendiente(Builder $consulta): void
+    {
+        $consulta->where('presupuestos.estado', 'aceptado')
+            ->where('presupuestos.total_calculado', '>', fn ($pagos) => $pagos->from('pagos')
+                ->whereColumn('pagos.presupuesto_id', 'presupuestos.id')
+                ->where('pagos.estado', 'vigente')
+                ->selectRaw('COALESCE(SUM(pagos.monto), 0)'));
     }
 
     public function paciente(): BelongsTo

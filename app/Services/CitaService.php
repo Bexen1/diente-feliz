@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Bloqueo;
 use App\Models\Box;
 use App\Models\Cita;
+use App\Models\CupoLiberado;
 use App\Models\Doctor;
 use App\Models\Horario;
 use Carbon\Carbon;
@@ -56,6 +57,7 @@ class CitaService
                 || $cita->doctor_id !== (int) $datos['doctor_id']
                 || $cita->box_id !== (int) $datos['box_id']) {
                 $cita->version_recordatorio++;
+                $this->liberarAlReagendar($cita, $datos);
             }
 
             return $this->guardar($cita, $datos, 'reagendar');
@@ -87,6 +89,9 @@ class CitaService
 
         $antes = ['estado' => $cita->estado];
         $cita->update(['estado' => $estado]);
+        if ($estado === 'cancelada') {
+            $this->liberarCupo($cita, $cita->hora_inicio, $cita->hora_fin);
+        }
 
         $despues = ['estado' => $estado];
         if ($motivo !== null) {
@@ -100,6 +105,50 @@ class CitaService
         };
 
         AuditoriaService::registrar($accion, 'citas', $cita->id, $antes, $despues);
+    }
+
+    private function liberarAlReagendar(Cita $cita, array $datos): void
+    {
+        $inicio = Carbon::parse($datos['fecha'].' '.$datos['hora']);
+        $fin = $inicio->copy()->addMinutes((int) $datos['duracion']);
+        $comparteRecurso = $cita->doctor_id === (int) $datos['doctor_id'] || $cita->box_id === (int) $datos['box_id'];
+
+        if (! $comparteRecurso || $inicio >= $cita->hora_fin || $fin <= $cita->hora_inicio) {
+            $this->liberarCupo($cita, $cita->hora_inicio, $cita->hora_fin);
+
+            return;
+        }
+
+        $this->liberarCupo($cita, $cita->hora_inicio, $inicio);
+        $this->liberarCupo($cita, $fin, $cita->hora_fin);
+    }
+
+    private function liberarCupo(Cita $cita, Carbon $inicio, Carbon $limite): void
+    {
+        if (! $inicio->isFuture() || $limite <= $inicio) {
+            return;
+        }
+        $minutos = $inicio->diffInMinutes($limite);
+        $duracion = collect(Cita::DURACIONES)->last(fn (int $duracion) => $duracion <= $minutos);
+        if ($duracion === null) {
+            return;
+        }
+
+        CupoLiberado::upsert([[
+            'doctor_id' => $cita->doctor_id,
+            'box_id' => $cita->box_id,
+            'inicio' => $inicio,
+            'fin' => $inicio->copy()->addMinutes($duracion),
+            'cita_origen_id' => $cita->id,
+            'solicitud_ofrecida_id' => null,
+            'ofrecida_por_id' => null,
+            'ofrecida_en' => null,
+        ]], ['doctor_id', 'box_id', 'inicio', 'fin'], ['cita_origen_id', 'solicitud_ofrecida_id', 'ofrecida_por_id', 'ofrecida_en']);
+    }
+
+    public function verificarCupo(CupoLiberado $cupo): void
+    {
+        $this->validarDisponibilidad(new Cita, $cupo->doctor, $cupo->box, $cupo->inicio, $cupo->fin);
     }
 
     private function guardar(Cita $cita, array $datos, string $accion): Cita

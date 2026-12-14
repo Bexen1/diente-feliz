@@ -175,6 +175,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
 .usuario-acciones { display: grid; grid-template-columns: 1fr auto 1fr; gap: .4rem; margin-top: .7rem; }
 .usuario-acciones .boton-tema { width: auto; padding-inline: .6rem; }
 .usuario-acciones .btn { width: 100%; font-size: .8rem; }
+.usuario-acciones .boton-tema-en-oscuro { display: none; }
+@media screen and (prefers-color-scheme: dark) {
+    .usuario-acciones .boton-tema-en-claro { display: none; }
+    .usuario-acciones .boton-tema-en-oscuro { display: inline-flex; }
+}
 
 .barra-movil { display: none; }
 .menu-movil > summary, .exportar-seccion > summary { list-style: none; cursor: pointer; }
@@ -319,10 +324,21 @@ a.semana-cita { display: block; }
     font-size: clamp(.65rem, 1.8vw, .9rem); font-weight: 700; white-space: nowrap;
 }
 .tendencia-etiqueta { display: inline-block; padding: .15rem .35rem; margin-top: .4rem; color: var(--texto-suave); font-size: .8rem; }
+.tendencia-mes { position: relative; }
+.tendencia-enlace { text-decoration: underline; text-underline-offset: .16em; }
+.tendencia-mes:focus-within, .tendencia-mes:has(.tendencia-enlace:hover) { outline: 2px solid var(--acento-borde); border-radius: .35rem; }
 .tendencia-mes-activo .tendencia-barra { background: var(--acento); }
 .tendencia-mes-activo .tendencia-etiqueta {
     background: var(--acento-suave); color: var(--acento-texto); border-radius: .35rem; font-weight: 700;
 }
+.reporte-resumen {
+    display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 1rem;
+}
+.reporte-resumen > div {
+    background: var(--fondo); border: 1px solid var(--borde); border-radius: .5rem; padding: .4rem .65rem;
+}
+.reporte-resumen dt { color: var(--texto-suave); font-size: .78rem; }
+.reporte-resumen dd { margin: 0; font-weight: 700; }
 .barra.barra-aviso > div { background: #b45309; }
 .barra.barra-critica > div { background: #b42318; }
 
@@ -331,8 +347,22 @@ a.semana-cita { display: block; }
     padding: .65rem 0; border-bottom: 1px solid #edf2f1;
 }
 .fila-lista:last-child { border-bottom: 0; }
+.inicio-proxima {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .85rem;
+    padding: .85rem 1rem; border-color: var(--acento-borde);
+}
+.inicio-proxima-icono {
+    display: grid; place-items: center; flex: 0 0 42px; height: 42px;
+    border-radius: .65rem; background: var(--acento-suave); color: var(--acento-texto); font-size: 1.1rem;
+}
+.inicio-proxima-datos { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.inicio-proxima-datos h2 { margin: 0; color: var(--texto-suave); font-size: .8rem; }
+.inicio-proxima-paciente { font-weight: 700; }
 .alertas-inicio { display: grid; gap: .6rem; }
 .alerta-inicio { padding: 0; }
+.alerta-inicio-urgente { border-inline-start: 3px solid #b45309; }
+.alerta-inicio-vacia { box-shadow: none; }
+.alerta-inicio-vacia > summary { color: var(--texto-suave); }
 .alerta-inicio-resumen {
     display: flex; align-items: center; gap: .6rem; min-height: 44px;
     padding: .6rem .9rem; list-style: none; cursor: pointer;
@@ -345,6 +375,36 @@ a.semana-cita { display: block; }
     border-top: 1px solid var(--borde);
 }
 .alerta-inicio-lista > .vacio { padding: .65rem 0 .15rem; }
+.notificaciones-grupo { margin-bottom: 1rem; }
+.notificaciones-grupo > h2 { margin-bottom: .45rem; font-size: .875rem; color: var(--texto-suave); }
+.notificaciones-lista { padding: .3rem; }
+.notificacion-form + .notificacion-form {
+    border-top: 1px solid var(--borde); margin-top: .25rem; padding-top: .25rem;
+}
+.notificacion-fila {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start;
+    gap: .65rem; width: 100%; min-height: 52px; padding: .65rem;
+    color: var(--texto); text-align: start; background: var(--superficie);
+    border: 0; border-radius: .55rem;
+}
+.notificacion-fila:hover { background: var(--fondo); }
+.notificacion-no-leida { background: var(--acento-suave); }
+.notificacion-no-leida:hover { box-shadow: inset 0 0 0 1px var(--acento-borde); background: var(--acento-suave); }
+.notificacion-icono { display: grid; place-items: center; width: 34px; height: 34px; border-radius: .55rem; }
+.notificacion-contenido, .notificacion-meta { display: grid; gap: .12rem; }
+.notificacion-contenido { overflow-wrap: anywhere; }
+.notificacion-contenido strong { font-weight: 600; }
+.notificacion-no-leida .notificacion-contenido strong { font-weight: 800; }
+.notificacion-secundario, .notificacion-meta { color: var(--texto-suave); font-size: .8rem; }
+.notificacion-meta { justify-items: end; white-space: nowrap; }
+.notificacion-horario { color: var(--acento-texto); font-size: .8rem; }
+.notificacion-estado-nuevo { display: inline-flex; align-items: center; gap: .3rem; color: var(--acento-texto); font-weight: 700; }
+.notificacion-punto { width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+@media (max-width: 480px) {
+    .notificacion-fila { column-gap: .45rem; padding: .5rem; }
+    .notificacion-icono { width: 29px; height: 29px; }
+    .notificacion-meta { font-size: .72rem; }
+}
 .vacio { color: var(--texto-suave); display: flex; align-items: center; gap: .5rem; margin: 0; }
 
 .mono { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
@@ -458,8 +518,21 @@ a.semana-cita { display: block; }
     border-radius: 8px; padding: .35rem .5rem; font-size: .82rem;
 }
 .semana-cita-libre { border-style: dashed; }
+.semana-saltos { display: none; }
+.ficha-seccion, #historial-citas { scroll-margin-top: 1rem; }
 @media (max-width: 767.98px) {
-    .semana { grid-template-columns: 1fr; min-width: 0; }
+    .semana-saltos { display: flex; gap: .35rem; flex-wrap: wrap; }
+    .semana { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+    .semana-dia, .ficha-seccion, #historial-citas { scroll-margin-top: 6rem; }
+    a.semana-cita {
+        display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: start;
+        column-gap: .5rem; row-gap: .15rem; padding: .5rem;
+    }
+    .semana-cita .cita-tarjeta-superior { display: contents; }
+    .semana-cita .cita-hora { grid-column: 1; grid-row: 1; }
+    .semana-cita .cita-paciente { grid-column: 2; grid-row: 1; }
+    .semana-cita .cita-contexto { grid-column: 2; white-space: normal; }
+    .semana-cita .badge { grid-column: 2; grid-row: 3; justify-self: start; }
 }
 .matriz-permisos .matriz-grupo th {
     background: var(--fondo); color: var(--texto-suave); font-size: .72rem; font-weight: 800;

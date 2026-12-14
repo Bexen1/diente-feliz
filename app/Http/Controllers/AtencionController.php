@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AgendaFiltroRequest;
 use App\Models\Cita;
 use App\Models\Evolucion;
 use App\Services\AuditoriaService;
@@ -37,6 +38,7 @@ class AtencionController extends Controller
             'otras' => $ficha->evoluciones()->with('doctor.usuario')->whereDate('fecha', $dia)->where('id', '<>', $evolucion->id)->get(),
             'anterior' => $anterior,
             'siguiente' => $siguiente,
+            'contextoAgenda' => AgendaFiltroRequest::contextoPara($request),
         ];
 
         if ($request->boolean('panel')) {

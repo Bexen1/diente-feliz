@@ -10,7 +10,7 @@ class DashboardController extends Controller
 {
     public function __invoke(MesRequest $request, DashboardService $dashboard)
     {
-        $mes = $request->validated('mes') ? Carbon::createFromFormat('Y-m', $request->validated('mes')) : now();
+        $mes = $request->validated('mes') ? Carbon::createFromFormat('!Y-m', $request->validated('mes')) : now();
 
         return view('dashboard', [
             'mes' => $mes,

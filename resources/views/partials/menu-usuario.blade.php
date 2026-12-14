@@ -11,8 +11,14 @@
         <form method="POST" action="{{ route('perfil.tema') }}">
             @csrf
             @method('PUT')
-            <input type="hidden" name="tema" value="{{ $temaSiguiente }}">
-            <button type="submit" class="btn btn-sm btn-outline-secondary boton-tema" aria-label="{{ $temaNombre }}" title="{{ $temaNombre }}"><i class="bi {{ $temaIcono }}"></i></button>
+            @if ($tema !== 'oscuro')
+                <button type="submit" name="tema" value="oscuro" @class(['btn btn-sm btn-outline-secondary boton-tema', 'boton-tema-en-claro' => $tema === 'auto'])
+                        aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
+            @endif
+            @if ($tema !== 'claro')
+                <button type="submit" name="tema" value="claro" @class(['btn btn-sm btn-outline-secondary boton-tema', 'boton-tema-en-oscuro' => $tema === 'auto'])
+                        aria-label="Cambiar a tema claro" title="Cambiar a tema claro"><i class="bi bi-sun" aria-hidden="true"></i></button>
+            @endif
         </form>
         <form method="POST" action="{{ route('logout') }}">
             @csrf

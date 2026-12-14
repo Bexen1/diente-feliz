@@ -8,7 +8,7 @@
 <body>
 <main class="hoja px-3">
     <div class="no-imprimir mb-3">
-        <a href="{{ route('reportes.index', ['tipo' => $tipo, 'desde' => $desde->toDateString(), 'hasta' => $hasta->toDateString()]) }}" class="btn btn-sm btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
+        <a href="{{ route('reportes.index', ['tipo' => $tipo, 'desde' => $desde->toDateString(), 'hasta' => $hasta->toDateString()] + $filtros) }}" class="btn btn-sm btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
 
     <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
@@ -23,6 +23,7 @@
         </div>
     </div>
 
+    @include('reportes.resumen')
     @include('reportes.tabla')
 </main>
 </body>

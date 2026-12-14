@@ -1,4 +1,4 @@
-<form method="POST" action="{{ route('citas.estado', $cita) }}" class="d-inline">
+<form method="POST" action="{{ route('citas.estado', ['cita' => $cita, 'agenda' => $contextoAgenda]) }}" class="d-inline">
     @csrf
     @method('PATCH')
     <input type="hidden" name="estado" value="{{ $estado }}">

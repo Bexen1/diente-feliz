@@ -8,8 +8,11 @@ class InicioController extends Controller
 {
     public function __invoke(AlertaService $alertas)
     {
+        $usuario = auth()->user();
+
         return view('inicio', [
-            'alertas' => $alertas->paraUsuario(auth()->user()),
+            'alertas' => $alertas->paraUsuario($usuario),
+            'proximaCita' => $alertas->proximaCita($usuario),
         ]);
     }
 }

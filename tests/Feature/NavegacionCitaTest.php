@@ -42,6 +42,31 @@ class NavegacionCitaTest extends TestCase
         $this->get($ruta)->assertRedirect(route('login'));
     }
 
+    public function test_conserva_los_filtros_de_agenda_al_abrir_y_confirmar_una_cita(): void
+    {
+        $cita = Cita::findOrFail(1);
+        $contexto = [
+            'fecha' => $cita->hora_inicio->toDateString(),
+            'doctor_id' => $cita->doctor_id,
+            'box_id' => $cita->box_id,
+            'sucursal_id' => $cita->box->sucursal_id,
+            'vista' => 'semana',
+        ];
+        $parametros = ['cita' => $cita, 'agenda' => $contexto];
+        $agenda = route('citas.index', $contexto);
+        $detalle = route('citas.show', $parametros);
+
+        $this->actingAs($cita->doctor->usuario)->get($agenda)
+            ->assertOk()->assertSee('Ir a un día de la semana')->assertSee($detalle);
+        $this->get($detalle)->assertOk()->assertSee($agenda)->assertSee(route('citas.edit', $parametros));
+        $this->get(route('citas.edit', $parametros))->assertOk()->assertSee($agenda);
+        $this->get(route('citas.cancelar', $parametros))->assertOk()->assertSee($agenda);
+        $this->patch(route('citas.estado', $parametros), ['estado' => 'confirmada'])->assertRedirect($agenda);
+
+        $this->get(route('citas.show', ['cita' => $cita, 'agenda' => 'https://example.com']))
+            ->assertOk()->assertSee(route('citas.index', ['fecha' => $contexto['fecha']]));
+    }
+
     public function test_historial_abre_la_cita_y_limita_los_datos_clinicos(): void
     {
         $cita = Cita::findOrFail(1);
@@ -97,18 +122,23 @@ class NavegacionCitaTest extends TestCase
 
         $evento = AuditoriaLog::where('tabla_afectada', 'citas')->where('registro_id', $cita->id)->sole();
         $eventoAjeno = AuditoriaLog::where('tabla_afectada', 'citas')->where('registro_id', $otra->id)->sole();
+        $evento->created_at = now()->subDay();
+        $evento->save();
         $abrir = route('notificaciones.abrir', $evento);
 
         $this->actingAs($cita->doctor->usuario)->get('/notificaciones')
-            ->assertOk()->assertSee('Cita confirmada')->assertSee('Pendiente')->assertDontSee('Cita cancelada');
+            ->assertOk()->assertSee('Ayer')->assertSee('Cita confirmada')->assertSee('class="notificacion-estado-nuevo"', false)
+            ->assertDontSee('Cita cancelada');
         $this->post(route('notificaciones.abrir', $eventoAjeno))->assertNotFound();
         $this->post($abrir)->assertRedirect(route('citas.show', $cita));
         $this->post($abrir)->assertRedirect(route('citas.show', $cita));
         $this->assertDatabaseCount('notificaciones_leidas', 1);
-        $this->get('/notificaciones')->assertSee('Leída')->assertDontSee('Pendiente');
+        $this->get('/notificaciones')->assertSee('Leída')->assertDontSee('class="notificacion-estado-nuevo"', false);
+        $this->get('/notificaciones?filtro=no-leidas')
+            ->assertOk()->assertSee('No hay notificaciones sin leer.')->assertDontSee('Cita confirmada');
 
-        $this->actingAs($admin)->get('/notificaciones')
-            ->assertSee('Cita confirmada')->assertSee('Cita cancelada')->assertDontSee('Leída');
+        $this->actingAs($admin)->get('/notificaciones?filtro=no-leidas')
+            ->assertSeeInOrder(['Hoy', 'Cita cancelada', 'Ayer', 'Cita confirmada'])->assertDontSee('Leída');
 
         $cambio = [
             'doctor_id' => $cita->doctor_id, 'box_id' => $cita->box_id,
@@ -116,7 +146,58 @@ class NavegacionCitaTest extends TestCase
         ];
         $this->put(route('citas.update', $cita), $cambio)->assertSessionHasNoErrors()->assertRedirect();
         $this->put(route('citas.update', $cita), $cambio)->assertSessionHasNoErrors()->assertRedirect();
-        $notificaciones = $this->get('/notificaciones')->assertOk();
+        $notificaciones = $this->get('/notificaciones')->assertOk()->assertSeeInOrder(['Horario anterior', '09:00', 'Horario nuevo', '15:00']);
         $this->assertSame(1, substr_count($notificaciones->getContent(), '<strong>Cita reagendada</strong>'));
+    }
+
+    public function test_filtra_el_historial_de_citas_sin_ocultar_la_proxima_cita(): void
+    {
+        $proxima = Cita::findOrFail(1);
+        $dia = $proxima->hora_inicio->copy()->addYears(2);
+        $anterior = $proxima->replicate()->fill([
+            'estado' => 'atendida',
+            'hora_inicio' => $dia,
+            'hora_fin' => $dia->copy()->addMinutes(30),
+        ]);
+        $anterior->save();
+        $fecha = $dia->toDateString();
+
+        $this->actingAs($proxima->doctor->usuario)->get(route('pacientes.show', [
+            'paciente' => $proxima->paciente,
+            'estado' => 'atendida',
+            'desde' => $fecha,
+            'hasta' => $fecha,
+        ]))->assertOk()->assertViewHas('proximaCita', fn (Cita $cita) => $cita->is($proxima))
+            ->assertViewHas('historial', fn ($historial) => $historial->pluck('id')->all() === [$anterior->id])
+            ->assertSee(route('citas.show', $anterior));
+    }
+
+    public function test_marca_notificaciones_de_todas_las_paginas_solo_para_el_usuario_actual(): void
+    {
+        $admin = Usuario::where('email', 'admin@dientefeliz.test')->sole();
+        $cita = Cita::findOrFail(1);
+        $ajena = Cita::findOrFail(2);
+        $this->actingAs($admin)->patch(route('citas.estado', $cita), ['estado' => 'confirmada'])->assertRedirect();
+        $this->patch(route('citas.estado', $ajena), ['estado' => 'cancelada', 'motivo' => 'Cambio de disponibilidad'])->assertRedirect();
+        $evento = AuditoriaLog::where('tabla_afectada', 'citas')->where('registro_id', $cita->id)->sole();
+        $eventoAjeno = AuditoriaLog::where('tabla_afectada', 'citas')->where('registro_id', $ajena->id)->sole();
+        for ($i = 0; $i < 20; $i++) {
+            $evento->replicate()->save();
+        }
+
+        $this->get(route('notificaciones.index', ['tipo' => 'cancelar']))
+            ->assertOk()->assertSee('Cita cancelada')->assertDontSee('Cita confirmada');
+
+        $dentista = $cita->doctor->usuario;
+        $filtros = ['filtro' => 'no-leidas', 'tipo' => 'cambiar_estado'];
+        $ruta = route('notificaciones.index', $filtros);
+        $marcar = route('notificaciones.marcar-leidas', $filtros);
+        $this->actingAs($dentista)->get($ruta)->assertOk()->assertSee('Marcar todas como leídas');
+        $this->post($marcar)->assertRedirect($ruta);
+        $this->post($marcar)->assertRedirect($ruta);
+        $this->assertDatabaseCount('notificaciones_leidas', 21);
+        $this->assertDatabaseMissing('notificaciones_leidas', ['auditoria_log_id' => $eventoAjeno->id]);
+        $this->get($ruta)->assertOk()->assertSee('No hay notificaciones sin leer de este tipo.');
+        $this->actingAs($admin)->get($ruta)->assertOk()->assertSee('Cita confirmada');
     }
 }

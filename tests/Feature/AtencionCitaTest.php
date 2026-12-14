@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Cita;
+use App\Models\DetallePresupuesto;
 use App\Models\Sucursal;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,6 +61,53 @@ class AtencionCitaTest extends TestCase
             ->assertRedirect(route('atenciones.show', $registro));
         $this->assertSame($registro->id, $cita->atencion()->sole()->id);
         $this->assertSame('atendida', $cita->fresh()->estado);
+    }
+
+    public function test_cerrar_atencion_avanza_el_plan_una_vez_y_rechaza_un_detalle_ajeno(): void
+    {
+        $cita = Cita::findOrFail(1);
+        $detalle = DetallePresupuesto::where('presupuesto_id', 1)->where('cantidad', 2)->sole();
+        $presupuesto = $detalle->presupuesto->replicate()->fill(['paciente_id' => Cita::findOrFail(2)->paciente_id]);
+        $presupuesto->save();
+        $ajeno = $detalle->replicate()->fill(['presupuesto_id' => $presupuesto->id]);
+        $ajeno->save();
+        $this->travelTo($cita->hora_inicio->copy()->addMinutes(20));
+        $this->actingAs($cita->doctor->usuario)->get(route('citas.atencion.create', $cita))
+            ->assertOk()->assertSee('Sesión del plan de tratamiento');
+
+        $ruta = route('citas.atencion.store', $cita);
+        $datos = ['diagnostico' => 'Sesión registrada desde la cita'];
+        $this->post($ruta, $datos + ['detalle_presupuesto_id' => $ajeno->id])->assertSessionHasErrors('detalle_presupuesto_id');
+        $this->assertNull($cita->atencion()->first());
+        $this->assertSame(0, $detalle->fresh()->cantidad_realizada);
+
+        $this->post($ruta, $datos + ['detalle_presupuesto_id' => $detalle->id])->assertRedirect();
+        $this->assertSame('atendida', $cita->fresh()->estado);
+        $this->assertSame($detalle->id, $cita->atencion()->sole()->detalle_presupuesto_id);
+        $this->assertSame(1, $detalle->fresh()->cantidad_realizada);
+
+        $this->post($ruta, $datos + ['detalle_presupuesto_id' => $detalle->id])->assertSessionHasErrors('diagnostico');
+        $this->assertSame(1, $detalle->fresh()->cantidad_realizada);
+        $this->assertSame(1, $detalle->sesiones()->count());
+    }
+
+    public function test_vincular_una_sesion_ya_registrada_no_avanza_el_plan_otra_vez(): void
+    {
+        $cita = Cita::findOrFail(1);
+        $detalle = DetallePresupuesto::where('presupuesto_id', 1)->where('cantidad', 2)->sole();
+        $this->travelTo($cita->hora_inicio->copy()->addMinutes(20));
+
+        $this->actingAs($cita->doctor->usuario)->post(route('detalles.realizado', $detalle))->assertSessionHasNoErrors();
+        $atencion = $detalle->sesiones()->sole();
+
+        $this->post(route('citas.atencion.store', $cita), [
+            'evolucion_id' => $atencion->id,
+            'detalle_presupuesto_id' => $detalle->id,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('atenciones.show', $atencion));
+
+        $this->assertSame('atendida', $cita->fresh()->estado);
+        $this->assertSame($cita->id, $atencion->fresh()->cita_id);
+        $this->assertSame(1, $detalle->fresh()->cantidad_realizada);
     }
 
     public function test_restringe_ficha_exportacion_y_registro_por_paciente_y_sucursal(): void

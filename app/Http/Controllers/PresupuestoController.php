@@ -11,6 +11,7 @@ use App\Models\Presupuesto;
 use App\Models\Tratamiento;
 use App\Services\PdfService;
 use App\Services\PresupuestoService;
+use Carbon\Carbon;
 
 class PresupuestoController extends Controller
 {
@@ -19,15 +20,26 @@ class PresupuestoController extends Controller
     public function index(PresupuestoFiltroRequest $request)
     {
         $estado = $request->validated('estado');
+        $buscar = $request->validated('buscar') ?? '';
+        $saldo = $request->validated('saldo');
+        abort_if($saldo && ! $request->user()->puede('pagos.registrar'), 403);
+        $desde = $request->validated('desde');
+        $hasta = $request->validated('hasta');
 
         $presupuestos = Presupuesto::with(['paciente', 'doctor.usuario'])
             ->withSum(['pagos as pagado' => fn ($q) => $q->where('estado', 'vigente')], 'monto')
             ->when($estado, fn ($q) => $q->where('estado', $estado))
-            ->orderByDesc('created_at')
+            ->when($buscar !== '', fn ($q) => $q->whereHas('paciente', fn ($p) => $p->coincideCon($buscar)))
+            ->when($saldo, fn ($q) => $q->conSaldoPendiente())
+            ->when($saldo === 'antiguo', fn ($q) => $q->where('created_at', '<', now()->subDays(Presupuesto::DIAS_SALDO_ANTIGUO)))
+            ->when($desde, fn ($q) => $q->where('created_at', '>=', Carbon::parse($desde)->startOfDay()))
+            ->when($hasta, fn ($q) => $q->where('created_at', '<', Carbon::parse($hasta)->addDay()->startOfDay()))
+            ->orderBy('created_at', $saldo === 'antiguo' ? 'asc' : 'desc')
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('presupuestos.index', compact('presupuestos', 'estado'));
+        return view('presupuestos.index', compact('presupuestos', 'estado', 'saldo', 'desde', 'hasta', 'buscar'));
     }
 
     public function create(PresupuestoFiltroRequest $request)

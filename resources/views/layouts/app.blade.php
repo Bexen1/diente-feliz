@@ -2,7 +2,6 @@
 @php
     $usuario = auth()->user();
     $tema = array_key_exists($usuario->tema, \App\Models\Usuario::TEMAS) ? $usuario->tema : 'auto';
-    [$temaNombre, $temaIcono, $temaSiguiente] = \App\Models\Usuario::TEMAS[$tema];
 @endphp
 <html lang="es"@if ($tema !== 'auto') class="{{ $tema }}"@endif>
 <head>
